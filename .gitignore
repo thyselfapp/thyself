@@ -1,0 +1,32 @@
+# Gradle and Kotlin
+.gradle/
+.kotlin/
+build/
+local.properties
+
+# IDEs
+.idea/
+*.iml
+.fleet/
+.vscode/
+
+# Android
+*.apk
+*.aab
+*.keystore
+*.jks
+*.p12
+*.pfx
+keystore.properties
+captures/
+
+# iOS
+iosApp/**/xcuserdata/
+*.xcworkspace/xcuserdata/
+DerivedData/
+
+# Claude Code: local-only settings stay out of the repo
+.claude/settings.local.json
+__pycache__/
+
+.DS_Store
