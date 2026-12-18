@@ -1,0 +1,17 @@
+# Thyself
+
+A daily notebook for philosophical meditation.
+
+Three questions, each day: what am I presently anxious about, upset about, excited about? For each one you write down fragments first, single words and names, without explaining them. Then you pick one or two and work through a few prompts until they make sense. Thyself keeps every session on your phone and exports them as Markdown when you choose to share them.
+
+The practice and its questions come from The School of Life's ["Philosophical Meditation"](https://www.theschooloflife.com/thebookoflife/philosophical-meditation-2/) ([archived copy](https://web.archive.org/web/20190818152857/https://www.theschooloflife.com/thebookoflife/philosophical-meditation-2/)). The app quotes the questions and the short prompts, with one small change, and credits them. Everything else it says about the practice is written for this project. Thyself isn't made or endorsed by The School of Life.
+
+Private by design: the app has no internet permission, no account, no analytics and no cloud backup. Your sessions leave the phone only when you export them.
+
+Free and open source. Android first, built with Kotlin Multiplatform.
+
+Status: planning. Nothing to install yet. See [docs/PLAN.md](docs/PLAN.md).
+
+## Licence
+
+GPL-3.0-or-later. See [LICENSE](LICENSE).
