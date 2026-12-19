@@ -5,11 +5,15 @@ import io.github.thyselfapp.session.finish
 import io.github.thyselfapp.storage.StorageException.Kind
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.ExperimentalForInheritanceCoroutinesApi
 import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.flow.FlowCollector
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.getAndUpdate
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.flow.updateAndGet
 import kotlinx.coroutines.launch
@@ -33,13 +37,45 @@ internal interface DraftStorage {
     suspend fun delete(id: String)
 }
 
-private data class Pending(val session: Session, val rev: Long, val queued: Boolean, val closed: Boolean)
+/** Everything a saver knows, changed in one step, so that the status can't lag behind a change. */
+private data class State(
+    /** The newest version, and how many there have been. */
+    val session: Session,
+    val rev: Long = 0,
+    /** Which of them is on disk. */
+    val saved: Long = 0,
+    /** A write is waiting to start, or running. */
+    val queued: Boolean = false,
+    val writing: Boolean = false,
+    /** Why the last write, finish or discard failed. */
+    val failed: Kind? = null,
+    val closed: Boolean = false,
+) {
+    val status
+        get() = when {
+            closed -> SaveStatus.Closed
+            queued || writing -> SaveStatus.Saving
+            failed != null -> SaveStatus.Failed(failed)
+            else -> SaveStatus.Saved
+        }
+}
+
+/** [State.status] as a flow with no copy of its own that could be out of date. */
+@OptIn(ExperimentalForInheritanceCoroutinesApi::class)
+private class StatusFlow(private val state: StateFlow<State>) : StateFlow<SaveStatus> {
+    override val value get() = state.value.status
+    override val replayCache get() = listOf(value)
+
+    override suspend fun collect(collector: FlowCollector<SaveStatus>): Nothing {
+        state.map { it.status }.distinctUntilChanged().collect(collector)
+        awaitCancellation()
+    }
+}
 
 /**
  * Saves one open session, so that a screen needn't wait for each keystroke. Make a new one for each session started or
  * picked up again. Everything runs in [scope], which must outlive the screens: leaving one never cancels a write, a
- * finish or a discard, only the waiting for it. Writes are one at a time, in order, under one [Mutex]. [status] only
- * changes inside it, so it can't be overtaken.
+ * finish or a discard, only the waiting for it. Writes are one at a time, in order, under one [Mutex].
  */
 class DraftSaver internal constructor(
     private val storage: DraftStorage,
@@ -67,11 +103,10 @@ class DraftSaver internal constructor(
     private val id = session.id
     private val io = Mutex()
 
-    // The newest version, which any thread may replace. rev counts them. saved (only in io) is the last on disk.
-    private val pending = MutableStateFlow(Pending(session, rev = 0, queued = false, closed = false))
-    private var saved = 0L
-    private val mutableStatus = MutableStateFlow<SaveStatus>(SaveStatus.Saved)
-    val status: StateFlow<SaveStatus> = mutableStatus.asStateFlow()
+    private val state = MutableStateFlow(State(session))
+
+    /** [SaveStatus.Saving] from the moment something changes until it's on disk or has failed. */
+    val status: StateFlow<SaveStatus> = StatusFlow(state)
 
     /**
      * Returns at once. The newest version is written when the last write is done; changes in between are skipped.
@@ -79,36 +114,28 @@ class DraftSaver internal constructor(
      * rejected with [IllegalArgumentException] rather than saved over this one or dropped silently.
      */
     fun change(session: Session) {
-        if (pending.value.closed) return
+        if (state.value.closed) return
         require(session.id == id && session.finishedAt == null) { "Not this saver's unfinished session" }
-        schedule { Pending(session, it.rev + 1, queued = true, closed = false) }
+        schedule { it.copy(session = session, rev = it.rev + 1, queued = true) }
     }
 
     /** Tries again to write the newest version, after [SaveStatus.Failed]. */
     fun retry() = schedule { it.copy(queued = true) }
 
-    private fun schedule(next: (Pending) -> Pending) {
-        val before = pending.getAndUpdate { if (it.closed) it else next(it) }
+    private fun schedule(next: (State) -> State) {
+        val before = state.getAndUpdate { if (it.closed) it else next(it) }
         if (!before.closed && !before.queued) scope.launch { flush() }
     }
 
-    private suspend fun flush() = io.withLock { writeNewest() }
-
-    // Only inside io.
-    private suspend fun writeNewest() {
-        val p = pending.updateAndGet { it.copy(queued = false) }
-        if (p.closed) return
-        if (p.rev != saved) {
-            mutableStatus.value = SaveStatus.Saving
-            try {
-                attempt { storage.save(p.session) }
-                saved = p.rev
-            } catch (_: StorageException) {
-                return // Failed(kind) is set, and the version stays in memory.
-            }
+    private suspend fun flush() = io.withLock {
+        val s = state.updateAndGet { it.copy(queued = false, writing = !it.closed) }
+        if (s.closed) return@withLock
+        try {
+            if (s.rev != s.saved) attempt { storage.save(s.session) }
+            state.update { it.copy(saved = s.rev, writing = false, failed = null) }
+        } catch (_: StorageException) {
+            // The status says so, and the version stays in memory.
         }
-        // A newer version has a write queued already, so the status stays Saving for it.
-        if (pending.value.rev == saved) mutableStatus.value = SaveStatus.Saved
     }
 
     /**
@@ -122,16 +149,15 @@ class DraftSaver internal constructor(
     suspend fun discard() = close { storage.delete(id) }
 
     // The first of finish and discard to work closes it. The others find it closed and do nothing.
-    private suspend fun close(work: suspend (Pending) -> Unit) {
+    private suspend fun close(work: suspend (State) -> Unit) {
         // The failure is a value: an exception out of async would cancel a scope with no supervisor.
         val failure = scope.async {
             try {
                 io.withLock {
-                    val p = pending.value
-                    if (!p.closed) {
-                        attempt { work(p) }
-                        pending.update { it.copy(closed = true) }
-                        mutableStatus.value = SaveStatus.Closed
+                    val s = state.updateAndGet { it.copy(writing = !it.closed) }
+                    if (!s.closed) {
+                        attempt { work(s) }
+                        state.update { it.copy(writing = false, closed = true) }
                     }
                 }
                 null
@@ -149,7 +175,7 @@ class DraftSaver internal constructor(
             work()
         } catch (e: Throwable) {
             val error = e as? StorageException ?: StorageException(Kind.OTHER)
-            mutableStatus.value = SaveStatus.Failed(error.kind)
+            state.update { it.copy(writing = false, failed = error.kind) }
             if (e is CancellationException) throw e
             throw error
         }

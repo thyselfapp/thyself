@@ -26,6 +26,9 @@ internal class FakeStorage : DraftStorage {
     val writes = mutableListOf<Session>()
     var deleted = false
     var disk: Session? = null
+
+    /** Every write or delete asked for, worked or not. */
+    var calls = 0
     var inFlight = 0
     var mostInFlight = 0
     var failure: Throwable? = null
@@ -41,6 +44,7 @@ internal class FakeStorage : DraftStorage {
     }
 
     private suspend fun op(effect: () -> Unit) {
+        calls++
         inFlight++
         mostInFlight = maxOf(mostInFlight, inFlight)
         val failing = failure // Decided when the write starts, so a held one can fail later.
@@ -118,6 +122,37 @@ class DraftSaverTest {
         assertEquals(listOf(v(1), v(50)), rig.storage.writes)
         assertEquals(v(50), rig.storage.disk)
         assertEquals(SaveStatus.Saved, rig.saver.status.value)
+    }
+
+    @Test
+    fun theStatusIsSavingFromTheMomentSomethingChanges() = test { rig ->
+        rig.saver.change(v(1))
+        assertEquals(SaveStatus.Saving, rig.saver.status.value)
+        rig.storage.failure = StorageException(Kind.FULL)
+        runCurrent()
+        rig.saver.change(v(2))
+        assertEquals(SaveStatus.Saving, rig.saver.status.value)
+        runCurrent()
+        assertEquals(SaveStatus.Failed(Kind.FULL), rig.saver.status.value)
+        rig.saver.retry()
+        assertEquals(SaveStatus.Saving, rig.saver.status.value)
+    }
+
+    @Test
+    fun theStatusNeverSaysSavedWhileANewerVersionWaits() = test { rig ->
+        val seen = mutableListOf<SaveStatus>()
+        val following = launch { rig.saver.status.collect { seen += it } }
+        runCurrent()
+        rig.storage.hold()
+        rig.saver.change(v(1))
+        runCurrent()
+        rig.saver.change(v(2))
+        rig.storage.release()
+        runCurrent()
+        rig.saver.finish(t0)
+        runCurrent()
+        assertEquals(listOf(SaveStatus.Saved, SaveStatus.Saving, SaveStatus.Saved, SaveStatus.Closed), seen)
+        following.cancel()
     }
 
     @Test
@@ -298,7 +333,7 @@ class DraftSaverTest {
         job.join()
         runCurrent()
         assertEquals(v(1).copy(finishedAt = t0), rig.storage.disk)
-        assertEquals(2, rig.storage.writes.size)
+        assertEquals(2, rig.storage.calls)
         assertEquals(SaveStatus.Closed, rig.saver.status.value)
     }
 
