@@ -57,4 +57,10 @@ fun Session.setComesTo(fragmentId: String, text: String): Session {
     return mapFragment(fragmentId) { it.copy(comesTo = text) }
 }
 
-fun Session.finish(at: Instant): Session = if (finishedAt != null) this else copy(finishedAt = at)
+fun Session.finish(at: Instant): Session = if (finishedAt !=
+    null
+) {
+    this
+} else {
+    copy(finishedAt = at.roundedDownToMillisecond())
+}

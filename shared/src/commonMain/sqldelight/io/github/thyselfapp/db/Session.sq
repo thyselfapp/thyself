@@ -9,3 +9,26 @@ CREATE TABLE session (
 
 -- At most one unfinished session.
 CREATE UNIQUE INDEX oneDraft ON session(finishedAtMillis IS NULL) WHERE finishedAtMillis IS NULL;
+
+insertSession:
+INSERT INTO session VALUES ?;
+
+-- The only change a session can have. A finished one is never written again.
+updateDraft:
+UPDATE session SET finishedAtMillis = ?, notes = ? WHERE id = ? AND finishedAtMillis IS NULL;
+
+deleteSession:
+DELETE FROM session WHERE id = ?;
+
+draftId:
+SELECT id FROM session WHERE finishedAtMillis IS NULL;
+
+selectRow:
+SELECT id, startedAtMillis, offsetSeconds, mode, finishedAtMillis, length(notes) AS notesLength FROM session WHERE id = ?;
+
+-- SQLDelight types substr's arguments as text; SQLite reads them as numbers.
+notesPiece:
+SELECT substr(notes, 1 + ?, ?) FROM session WHERE id = ?;
+
+finishedHeaders:
+SELECT id, startedAtMillis, offsetSeconds, mode FROM session WHERE finishedAtMillis IS NOT NULL ORDER BY startedAtMillis DESC;
