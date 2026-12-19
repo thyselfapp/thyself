@@ -84,7 +84,9 @@ No type's `toString`, and no exception message, contains anything the user wrote
 
 ### What the modes allow
 
-Pure functions on `Session`, each returning a new one. **A call that isn't allowed returns the session unchanged**, and there's a question to ask first where a screen needs one (`canAddFragment`, `canChoose`). A session's mode never changes, and nothing changes a finished session.
+Pure functions on `Session`, each returning a new one. **A call that isn't allowed returns the session unchanged**, and there's a question to ask first where a screen needs one (`canAddFragment`, `canChoose`). A session that lacks a question, or has a blank fragment, two fragments with one ID or two answers to one prompt, can't be made at all: it throws. So storage and restoring have to refuse one, and no rule has to guess.
+
+A session's mode never changes, and nothing changes a finished session.
 
 - **Adding a fragment:** trimmed, line breaks turned into spaces, blank ones not allowed. Full mode takes any number. Short mode takes one per question; a second isn't allowed, so it can't replace the first. Editing a fragment's text follows the same rules.
 - **Choosing:** full mode allows up to two per question, and a third isn't allowed until one is put back. Short mode allows one in the whole session, and choosing another moves the choice.
@@ -119,7 +121,9 @@ Pure functions on `Session`, each returning a new one. **A call that isn't allow
 - **Over several lines** (answers and what it comes to): blank lines at the start and end are dropped. A line gets a backslash in front of its first character that isn't a space or tab when it starts with one to six `#` and then a space, a tab or nothing; starts with three or more backticks or tildes; or is made only of `-`, `=`, `*` or `_`, with or without spaces between them.
 - **Everywhere:** a `<` followed by a letter, `/`, `!` or `?` gets a backslash, because HTML, a comment above all, could hide the rest of the document. Backslashes already right before it are doubled, or they would cancel the new one.
 
-Nothing else is changed, so lists, emphasis and line breaks stay as typed.
+A prompt text with no letter or digit in it, which only a damaged backup could hold, is left out and its answer kept, because the bold marks around it would make a rule.
+
+Nothing else is changed, so lists, quotes, emphasis and line breaks stay as typed. A heading or a rule inside the user's own list or quote stays too: it can't reach past it.
 
 ### Tests
 
