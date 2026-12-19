@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The Markdown export's fixed words. Plain apostrophes, as in practice.xml; %1$s and %1$d are filled in by the renderer. -->
+<resources>
+    <string name="export_title">Philosophical meditation: %1$s</string>
+    <string name="export_date_range">%1$s to %2$s</string>
+    <string name="export_started_full">Full session, started %1$s.</string>
+    <string name="export_started_short">Short session, started %1$s.</string>
+    <string name="export_not_finished">Not finished.</string>
+    <string name="export_intro_full">Three questions, from The School of Life's practice of philosophical meditation. For each, fragments are listed first, without explanation. Then one or two are unpacked with the prompts shown.</string>
+    <string name="export_intro_short">Three questions, from The School of Life's practice of philosophical meditation. For each, one fragment is noted, without explanation. Then one of the three is unpacked with the prompts shown.</string>
+    <string name="export_range_intro">Each session asks three questions, from The School of Life's practice of philosophical meditation. Fragments are listed first, without explanation. Then one or two are unpacked with the prompts shown. A short session has one fragment for each question and unpacks one of the three.</string>
+    <string name="export_fragments">Fragments:</string>
+    <string name="export_nothing_written">Nothing written.</string>
+    <string name="export_unpacked">Unpacked: %1$s</string>
+    <string name="export_comes_to">What it comes to:</string>
+    <string name="export_sessions_many">%1$d sessions.</string>
+    <string name="export_sessions_one">1 session.</string>
+    <string name="export_sessions_none">No sessions.</string>
+</resources>
