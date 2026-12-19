@@ -7,6 +7,10 @@ builds other machines need: AAPT2 for Linux (CI, F-Droid), Windows and macOS,
 and Kotlin/Native for both Mac architectures. Each download is checked against
 the SHA-1 its repository publishes.
 
+The list is rebuilt from empty, so versions no longer used drop out. If a file
+that was already listed comes back with a different checksum, the script stops
+and puts the old metadata back: published files should never change.
+
 Run from the repository root:  python3 scripts/update-verification-metadata.py
 """
 
@@ -75,14 +79,45 @@ def add_platform_builds(xml, group, name, repo, pattern, classifiers):
     return xml[:component.start(2)] + "\n" + "".join(artifacts) + "      " + xml[component.end(2):]
 
 
-def main():
-    if not Path("gradlew").exists():
-        sys.exit("Run from the repository root.")
+def checksums(xml):
+    """{(group, name, version, file name): {SHA-256, ...}}"""
+    found = {}
+    for group, name, version, body in re.findall(
+            r'<component group="([^"]+)" name="([^"]+)" version="([^"]+)">(.*?)</component>', xml, re.S):
+        for file_name, entry in re.findall(r'<artifact name="([^"]+)">(.*?)</artifact>', body, re.S):
+            found[group, name, version, file_name] = set(re.findall(r'value="([0-9a-f]{64})"', entry))
+    return found
+
+
+def regenerate(old):
+    # Gradle only ever adds to the file. Given the old entries, it would keep unused versions, and
+    # record a changed file as also trusted without failing.
+    emptied, count = re.subn(r"<components>.*</components>", "<components>\n   </components>", old, flags=re.S)
+    if count != 1:
+        sys.exit(f"Expected one <components> section in {METADATA}.")
+    METADATA.write_text(emptied)
     for args in GRADLE_RUNS:
         gradle(args)
     xml = METADATA.read_text()
     for artifact in PLATFORM_ARTIFACTS:
         xml = add_platform_builds(xml, *artifact)
+    before, after = checksums(old), checksums(xml)
+    changed = [":".join(key) for key in sorted(before.keys() & after.keys()) if before[key] != after[key]]
+    if changed:
+        sys.exit("Checksums changed for files already listed. Find out why before trusting them:\n  "
+                 + "\n  ".join(changed))
+    return xml
+
+
+def main():
+    if not Path("gradlew").exists():
+        sys.exit("Run from the repository root.")
+    old = METADATA.read_text()
+    try:
+        xml = regenerate(old)
+    except BaseException:
+        METADATA.write_text(old)
+        raise
     METADATA.write_text(xml)
     print(f"Updated {METADATA}. Review the diff before committing.")
 
