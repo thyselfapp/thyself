@@ -8,10 +8,15 @@ import io.github.thyselfapp.session.startSession
 import io.github.thyselfapp.session.texts
 import io.github.thyselfapp.storage.StorageException.Kind
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withTimeout
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.UtcOffset
@@ -19,6 +24,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertIs
+import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 
@@ -66,6 +72,21 @@ class HistoryTest : StoreTest() {
             store.setAside()
             assertEquals(emptyList(), store.history().first())
         }
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun historyAskedForWhileAFileIsBeingSetAsideFollowsTheNewOne() = runTest {
+        file.writeBytes(ByteArray(300) { 7 })
+        val store = storeOn(StandardTestDispatcher(testScheduler))
+        assertFailsWith<StorageException> { store.draft() }
+        val seen = mutableListOf<List<HistoryEntry>>()
+        launch { store.setAside() }
+        val following = launch { store.history().collect { seen += it } }
+        runCurrent()
+        assertTrue(following.isActive)
+        assertEquals(listOf(emptyList()), seen)
+        following.cancel()
     }
 
     @Test

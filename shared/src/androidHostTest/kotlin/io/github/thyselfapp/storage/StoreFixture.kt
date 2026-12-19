@@ -6,6 +6,7 @@ import app.cash.sqldelight.db.QueryResult
 import app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver
 import io.github.thyselfapp.db.ThyselfDatabase
 import io.github.thyselfapp.storage.StorageException.Kind
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import java.io.File
@@ -35,7 +36,7 @@ open class StoreTest {
         dir.deleteRecursively()
     }
 
-    private fun source(secureDelete: Boolean = true, maxPages: Int? = null) = FileDatabaseSource(
+    internal fun source(secureDelete: Boolean = true, maxPages: Int? = null) = FileDatabaseSource(
         file,
         {
             val properties = Properties().apply {
@@ -59,6 +60,8 @@ open class StoreTest {
     /** A new store each time: the same file, as after a restart. */
     protected fun store(secureDelete: Boolean = true, maxPages: Int? = null) =
         SessionStore(source(secureDelete, maxPages), Dispatchers.IO)
+
+    protected fun storeOn(io: CoroutineDispatcher) = SessionStore(source(), io)
 
     /** A store whose every attempt to open runs out of memory. */
     protected fun storeWithoutMemory() =

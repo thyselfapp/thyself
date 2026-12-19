@@ -33,16 +33,16 @@ internal class FileDatabaseSource(
     }
 
     // The file goes last: SQLite deletes a journal it finds beside a new file. So a name is taken once its file is
-    // there, and trying again after a failure half way puts the file with the journal already moved.
+    // there, and trying again after a failure half way puts the file with the journal already moved, unless there's
+    // another journal by then: nothing is ever renamed over an older copy.
     override fun setAside() {
         val dir = file.absoluteFile.parentFile
+        fun aside(n: Int, suffix: String) = File(dir, "${file.name}.damaged-$n$suffix")
+        val present = sidecars.filter { File(dir, file.name + it).exists() }
         var n = 1
-        while (File(dir, "${file.name}.damaged-$n").exists()) n++
-        for (suffix in sidecars.reversed()) {
-            val from = File(dir, file.name + suffix)
-            if (from.exists() && !from.renameTo(File(dir, "${file.name}.damaged-$n$suffix"))) {
-                throw StorageException(Kind.OTHER)
-            }
+        while (aside(n, "").exists() || present.any { aside(n, it).exists() }) n++
+        for (suffix in present.reversed()) {
+            if (!File(dir, file.name + suffix).renameTo(aside(n, suffix))) throw StorageException(Kind.OTHER)
         }
     }
 

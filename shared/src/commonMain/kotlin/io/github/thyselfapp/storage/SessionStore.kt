@@ -61,7 +61,7 @@ data class Export(val sessions: List<Session>, val unreadable: List<String>)
 private const val PIECE = 256 * 1024L
 
 /** The open database and what stops it. It's only used from the store's one-at-a-time dispatcher. */
-private class Connection(private val source: DatabaseSource) {
+internal class Connection(private val source: DatabaseSource) {
     private var driver: SqlDriver? = null
     private var queries: SessionQueries? = null
 
@@ -80,8 +80,10 @@ private class Connection(private val source: DatabaseSource) {
         return ThyselfDatabase(opened).sessionQueries.also { queries = it }
     }
 
-    fun translate(e: Throwable): StorageException {
+    /** An error from before [since] changed is about a database no longer in use, and says nothing about this one. */
+    fun translate(e: Throwable, since: Int = epoch.value): StorageException {
         if (e is CancellationException || e is Error) throw e
+        if (since != epoch.value) return StorageException(Kind.DAMAGED)
         val error = e as? StorageException ?: StorageException(source.classify(e))
         if (stuck == null && (error.kind == Kind.DAMAGED || error.kind == Kind.NEWER)) {
             stuck = error.kind
@@ -159,13 +161,13 @@ class SessionStore internal constructor(source: DatabaseSource, io: CoroutineDis
 
     /** Newest first. Ends with an error if any call finds the file damaged; collecting it again starts it over. */
     fun history(): Flow<List<HistoryEntry>> = flow {
-        val epoch = connection.epoch.value
-        val q = withContext(dispatcher) { connection.queries() }
+        // Read together on the dispatcher, so that the epoch is this database's and not the one before.
+        val (q, epoch) = inStore { connection.queries() to connection.epoch.value }
         val entries = q.finishedHeaders(::entry).asFlow().mapToList(dispatcher).map { it.sortedForHistory() }
         val stopped = connection.epoch.filter { it != epoch }
             .map<Int, List<HistoryEntry>> { throw StorageException(Kind.DAMAGED) }
-        emitAll(merge(entries, stopped))
-    }.catch { throw connection.translate(it) }
+        emitAll(merge(entries, stopped).catch { e -> throw withContext(dispatcher) { connection.translate(e, epoch) } })
+    }
 
     /** Sessions that started on those dates, by their own offsets. A row with no date it can have is unreadable. */
     suspend fun finishedBetween(from: LocalDate, to: LocalDate): Export = inTransaction {
@@ -187,10 +189,12 @@ class SessionStore internal constructor(source: DatabaseSource, io: CoroutineDis
     }
 
     /** After DAMAGED only, and only the user may choose it. Renames the file and starts a new database. */
-    @Suppress("TooGenericExceptionCaught")
-    suspend fun setAside() = withContext(dispatcher) {
+    suspend fun setAside() = inStore { connection.setAside() }
+
+    @Suppress("TooGenericExceptionCaught") // Whatever it is becomes a StorageException.
+    private suspend fun <T> inStore(body: () -> T): T = withContext(dispatcher) {
         try {
-            connection.setAside()
+            body()
         } catch (e: Throwable) {
             throw connection.translate(e)
         }
