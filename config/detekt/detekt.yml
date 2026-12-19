@@ -9,14 +9,27 @@ naming:
     excludes: ['**/test/**', '**/androidTest/**', '**/commonTest/**', '**/jvmTest/**', '**/androidUnitTest/**',
       '**/androidInstrumentedTest/**', '**/jsTest/**', '**/iosTest/**', '**/androidHostTest/**',
       '**/build/generated/compose/**']
+  # SQLDelight's generated queries, here and below. detekt's own excludes are copied, as above.
+  ConstructorParameterNaming:
+    excludes: ['**/build/generated/sqldelight/**']
+  FunctionParameterNaming:
+    excludes: ['**/build/generated/sqldelight/**']
+potential-bugs:
+  UnsafeCallOnNullableType:
+    excludes: ['**/test/**', '**/androidTest/**', '**/commonTest/**', '**/jvmTest/**', '**/androidUnitTest/**',
+      '**/androidInstrumentedTest/**', '**/jsTest/**', '**/iosTest/**', '**/build/generated/sqldelight/**']
 complexity:
   LongMethod:
     # Compose's generated resource accessors (see FunctionNaming): one function holds every string.
     excludes: ['**/build/generated/compose/**']
 style:
+  MagicNumber:
+    excludes: ['**/test/**', '**/androidTest/**', '**/commonTest/**', '**/jvmTest/**', '**/androidUnitTest/**',
+      '**/androidInstrumentedTest/**', '**/jsTest/**', '**/iosTest/**', '**/*.kts',
+      '**/build/generated/sqldelight/**']
   MaxLineLength:
-    # Compose's generated resource accessors (see FunctionNaming).
-    excludes: ['**/build/generated/compose/**']
+    # Compose's generated resource accessors (see FunctionNaming) and SQLDelight's generated database.
+    excludes: ['**/build/generated/compose/**', '**/build/generated/sqldelight/**']
   UnusedImport:
     # Off by default. ktlint's no-unused-imports lets unused imports through here (tested with 1.8.0),
     # and ktlint has marked it for removal in 2.0, so detekt checks imports instead. It needs type

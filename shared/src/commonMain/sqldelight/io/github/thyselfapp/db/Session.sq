@@ -1,0 +1,11 @@
+CREATE TABLE session (
+  id TEXT NOT NULL PRIMARY KEY,
+  startedAtMillis INTEGER NOT NULL,
+  offsetSeconds INTEGER NOT NULL,
+  mode TEXT NOT NULL,
+  finishedAtMillis INTEGER,
+  notes TEXT NOT NULL
+);
+
+-- At most one unfinished session.
+CREATE UNIQUE INDEX oneDraft ON session(finishedAtMillis IS NULL) WHERE finishedAtMillis IS NULL;
