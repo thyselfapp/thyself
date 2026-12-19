@@ -8,8 +8,8 @@ and Kotlin/Native for both Mac architectures. Each download is checked against
 the SHA-1 its repository publishes.
 
 The list is rebuilt from empty, so versions no longer used drop out. If a file
-that was already listed comes back with a different checksum, the script stops
-and puts the old metadata back: published files should never change.
+in the last committed list comes back with a different checksum, the script
+stops and puts the old metadata back: published files should never change.
 
 Run from the repository root:  python3 scripts/update-verification-metadata.py
 """
@@ -101,7 +101,9 @@ def regenerate(old):
     xml = METADATA.read_text()
     for artifact in PLATFORM_ARTIFACTS:
         xml = add_platform_builds(xml, *artifact)
-    before, after = checksums(old), checksums(xml)
+    # Against the commit, not the working copy, which a killed run leaves part-written.
+    committed = subprocess.run(["git", "show", f"HEAD:{METADATA}"], check=True, capture_output=True, text=True).stdout
+    before, after = checksums(committed), checksums(xml)
     changed = [":".join(key) for key in sorted(before.keys() & after.keys()) if before[key] != after[key]]
     if changed:
         sys.exit("Checksums changed for files already listed. Find out why before trusting them:\n  "
