@@ -32,10 +32,11 @@ Most of this bolt is Drying Day's bolt 1 again. Where a file can be copied from 
 A Gradle task, `checkMergedManifest`, run by `check` for the `debug` and `release` variants of `androidApp`. It reads the **merged** manifest, the one in the APK, so a permission a library brings in is caught, and fails the build if:
 
 - it has any `<uses-permission>` or `<uses-permission-sdk-23>` whose name isn't on the allowlist. The allowlist is one name: `io.github.thyselfapp.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION`, the signature-level permission `androidx.core` declares for the app's own use (it's in Drying Day's merged manifest today). Every other entry needs a spec that names it;
-- `android:allowBackup` isn't `false`, `android:fullBackupContent` isn't `false`, or `android:dataExtractionRules` is missing;
-- the rules it names don't exclude every domain, whole, in both `cloud-backup` and `device-transfer`, or in any other section they have, or any section has an `<include>`. Every copy of the file in the variant's source sets is read.
+- `android:allowBackup` isn't `false`, `android:fullBackupContent` isn't `false`, `android:dataExtractionRules` is missing, or `android:backupAgent` is set.
 
-It also runs before each APK or bundle is packaged, so `assembleRelease` alone can't skip it.
+A second task, `checkBackupRules`, reads the data extraction rules in each built APK, where a library, a build type, a qualified folder or a resource alias can have replaced the file in `src/main`. It fails if any version of them doesn't exclude every domain, whole, in both `cloud-backup` and `device-transfer` and in any other section they have, if any section has an `<include>`, or if it can't read them.
+
+Both run in `check`. Without `check`, the first runs before an APK or bundle is packaged, and the second as part of `assemble`, `install` and bundling.
 
 The task's message names what it found. It lives in the root `build.gradle.kts` beside the non-free check, and needs no new dependency (the JDK's XML parser).
 
@@ -96,7 +97,7 @@ Anything about the practice, storage or export (bolts 2 to 6). App icon, store m
 | 2 | Placeholder screen, first shared test, iOS entry point stub | medium |
 | 3 | ktlint, detekt, the non-free check and `checkMergedManifest` in `check` | high |
 | 3b | Dependency verification metadata and its script | high |
-| 3c | `checkMergedManifest` reads the data extraction rules, and runs before packaging | high |
+| 3c | `checkBackupRules`, no backup agent, and both checks without needing `check` | high |
 | 4 | CI workflow | high |
 | 5a | CODEOWNERS and the `main` ruleset | high |
 | 5b | Tier and spec reviewer subagents, the merge gate, `maintainer.py`, the Stop hook, their tests | high |
