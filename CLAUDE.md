@@ -42,10 +42,11 @@ Follow "How work is done" in [docs/PLAN.md](docs/PLAN.md) and the policy. In pra
 
 - **The agent's account, `frangipanes-bot`**, for everything you write: PRs, comments, labels,
   pushes.
-  - gh: `GH_CONFIG_DIR="$THYSELF_BOT_GH_CONFIG" gh …`, after checking that the variable is set and
-    that `gh api user --jq .login` with it names the bot. The default gh config is the maintainer's.
-  - `THYSELF_BOT_GH_CONFIG` names the gh config directory logged in as the bot. Set it outside the
-    repository, for example under `env` in the git-ignored `.claude/settings.local.json`.
+  - gh: `GH_CONFIG_DIR="${THYSELF_BOT_GH_CONFIG:?}" gh …`, after checking that
+    `gh api user --jq .login` with it names the bot. The `:?` stops an unset variable from
+    silently meaning the default config. The default gh config is the maintainer's.
+  - `THYSELF_BOT_GH_CONFIG` is the absolute path of the gh config directory logged in as the bot.
+    Keep it out of git, for example under `env` in the ignored `.claude/settings.local.json`.
     Without it the hooks' scripts refuse to act.
   - git: pushes go out as the bot only because this clone's `.git/config` sets
     `credential.https://github.com.helper` to
@@ -79,8 +80,8 @@ Follow "How work is done" in [docs/PLAN.md](docs/PLAN.md) and the policy. In pra
 - **Dependencies:** Google Maven and Maven Central only; no Gradle Plugin Portal. After any
   dependency or plugin change, run `python3 scripts/update-verification-metadata.py` on a Mac
   and check the diff.
-- **No personal content** anywhere in the repository, commits or PRs: no real sessions, no names,
-  nothing about anyone's machine or how they use the app. Fixtures, tests and screenshots use
+- **No personal content** anywhere in the repository, commits or PRs: no real sessions, no names
+  of people beyond the public GitHub accounts, nothing about anyone's machine or how they use the app. Fixtures, tests and screenshots use
   invented content that reads as invented.
 - **The user's words stay in the database.** Never log them, or put them in an exception message or
   a `toString`.
