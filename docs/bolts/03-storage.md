@@ -57,7 +57,7 @@ CREATE UNIQUE INDEX oneDraft ON session(finishedAtMillis IS NULL) WHERE finished
 
 ### The connection
 
-- `secure_delete` is turned on in the open helper's `onConfigure`, so deleted text is overwritten in the file, and read back after opening. The helper turns the write-ahead log off, because deleted text could stay in it. If either isn't as it should be, opening fails.
+- `secure_delete` is turned on in the open helper's `onConfigure`, so deleted text is overwritten in the file, and read back after opening. The helper turns the write-ahead log off and `journal_mode` is set to `DELETE`, because deleted text could stay in a log or a kept journal. If any of these isn't as it should be, opening fails.
 - This overwrites the database file. It can't promise anything about what the phone's flash storage keeps underneath, and the privacy policy (bolt 8) won't say it does.
 - **A damaged database is never deleted.** Android's default is to delete a file SQLite calls corrupt, which would silently lose every session. The app's callback overrides `onCorruption` to leave the file alone.
 - **The file is checked before it's opened,** the same way on every platform, by reading its header: if it isn't an SQLite file it's damaged, and if its version is above this app's it's from a newer one. Either way it's left alone and opening fails. An empty file is treated as new: SQLite leaves one if the app is killed while first creating the database, and there's nothing in it to lose.
@@ -66,9 +66,9 @@ CREATE UNIQUE INDEX oneDraft ON session(finishedAtMillis IS NULL) WHERE finished
 
 In `io.github.thyselfapp.storage`: the only way in or out of the database. One class on SQLDelight, whose functions suspend, run one at a time on one background thread, and either finish or throw.
 
-- `start(session)` adds a new unfinished session. It fails if there's already one, or if the ID is known.
+- `start(session)` adds a new unfinished session. It fails if there's already one, if the ID is known, or if the session is finished.
 - `save(session)` **only ever updates a row that's there and unfinished.** If it's finished or deleted, nothing is written and the call fails with `GONE`. So no late or stale write can reopen a finished session or bring back a deleted one, even after a restart. Finishing is a `save` of the finished session.
-- `delete(id)` deletes the row, finished or not, readable or not.
+- `delete(id)` deletes the row, finished or not, readable or not. If there's none, it has nothing to do and succeeds.
 - `draft()`: the unfinished session, an unreadable one's ID, or null.
 - `session(id)`: one whole session.
 - `history()`: a `Flow` of every finished session's ID, start, offset and mode, by date and then start, newest first. It holds nothing the user wrote.
@@ -89,16 +89,18 @@ In `io.github.thyselfapp.storage`: the only way in or out of the database. One c
 | `GONE` | `save` to a row that's finished or not there |
 | `OTHER` | Anything else |
 
-After `DAMAGED` or `NEWER`, every call fails the same way until the app restarts. `history()` ends with the exception and can be collected again. The message never has user text in it, and the original isn't attached as the cause: SQLite's message can quote a value, and the JSON library's quotes its input.
+After `DAMAGED` or `NEWER`, every call fails the same way until the app restarts. Updating the app fixes `NEWER`. For `DAMAGED`, `setAside()` renames the file and its journal, keeping every byte, and opens a new database. Only the user can choose that, on a screen in bolt 4 that says what it means; without it, they could never use the app again without clearing it. `history()` ends with the exception and can be collected again. The message never has user text in it, and the original isn't attached as the cause: SQLite's message can quote a value, and the JSON library's quotes its input.
 
 ### `DraftSaver`
 
-Saves the one session that's open, so a screen doesn't wait for each keystroke. It runs in a scope that outlives the screens.
+Saves one open session, so a screen doesn't wait for each keystroke. There's a new one for each session that's started or picked up again, so nothing meant for one session can reach another. Everything it does runs in a scope that outlives the screens: leaving a screen never cancels a write, a finish or a discard, only the waiting for it.
 
 - `change(session)` returns at once. It's written as soon as the last write is done, and if several changes come meanwhile only the newest is written.
-- `status` is a `StateFlow`: `Saved`, `Saving`, or `Failed` with the kind. A failed change stays in memory, where the screen can still show it, and the next change or `retry()` tries again.
-- `finish(session)` waits for any write that's running, saves the finished session, and returns once it's on disk. If it fails it throws, the session stays open, and the screen says so. **Only then can another session be started,** so there's never more than one waiting to be saved.
-- `discard()` drops what's waiting, waits for any write that's running, and deletes the session.
+- `status` is a `StateFlow`: `Saved`, `Saving`, `Failed` with the kind, or `Closed`. A failed change stays in memory, where the screen can still show it, and the next change or `retry()` tries again.
+- `finish(at)` waits for any write that's running, saves the newest version as finished, and returns once it's on disk.
+- `discard()` waits for any write that's running, and deletes the session.
+- If `finish` or `discard` fails, it throws and nothing is dropped: the session is still open and unfinished with its newest version in memory, `status` is `Failed`, and the user can carry on writing, finish or discard.
+- Once one has worked, `status` is `Closed`. Later changes are ignored, and calling either again does nothing. Bolt 4 starts another session only then.
 
 ### Migrations
 
@@ -113,17 +115,18 @@ There are none yet, but the way they're checked is set now:
 
 On the JVM, with SQLDelight's JDBC driver on a real file, with `secure_delete` given as a connection property:
 
-- A round trip for every field: both modes, drafts and finished, unchosen fragments with writing, unknown prompt IDs, emoji, quotes and line breaks. One golden `notes` document, so its shape can't change by accident.
+- A round trip for every field: both modes, drafts and finished, unchosen fragments with writing, unknown prompt IDs, emoji, half an emoji (escaped in the JSON), quotes and line breaks. One golden `notes` document, so its shape can't change by accident.
 - `start` is refused while there's an unfinished session, by the store and by the database itself.
-- `save` to a finished session, and to a deleted one, changes nothing and fails with `GONE`, also from a new store on the same file.
-- `DraftSaver`: fast changes end with the newest saved; a failed write keeps the change and the next try saves it; a change still waiting when `finish` or `discard` is called can't be written after it; a failed `finish` leaves the session open; leaving a screen doesn't cancel a write.
+- `save` to a finished session, and to a deleted one, changes nothing and fails with `GONE`, also from a new store on the same file. `start` with a known ID or a finished session fails.
+- `DraftSaver`, with a store that can be made to fail: fast changes end with the newest saved; a failed write keeps the change and `retry()` saves it; a change that's waiting when `finish` is called is in the finished session, and nothing is written after `Closed`; `finish` and `discard` each fail and then work, with nothing lost between; the caller being cancelled during any of them leaves the saver in a state that matches the file; calling `finish` twice is fine.
+- `setAside()` keeps the damaged file's bytes and the app can save again.
 - Deleting removes the row, and its text is in neither the database file nor its journal.
 - An unreadable session is listed, gives an error, doesn't change and can be deleted, and the others still read: one case for each way of being unreadable.
 - A file that isn't a database, one with a damaged page and one from a newer version give the right kind of error and keep their bytes. An empty file opens as new.
 - A document of several pieces, with an emoji where two meet, reads back whole.
 - A marker word that was being saved or read is never in an exception's message or causes.
 
-On the emulators (API 26 and a current one), recorded in the PR because CI has none: the settings are as they should be when read back; the file is in the no-backup directory; a 3 MB answer, not all ASCII, reads back; a damaged file, and one from a newer version, are kept and give the right error; the statements run on Android 8's SQLite; and a session survives the process being killed right after a change.
+On the emulators (API 26 and a current one), recorded in the PR because CI has none: the settings are as they should be when read back; the file is in the no-backup directory; a 3 MB answer, not all ASCII, reads back; a damaged file, and one from a newer version, are kept and give the right error; the statements run on Android 8's SQLite; and a session survives the process being killed right after a change, a finish and a discard.
 
 ## Protected changes this spec covers
 
