@@ -85,7 +85,25 @@ val allowedPermissions =
         "io.github.thyselfapp.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION",
     )
 
-/** Fails if the merged manifest asks for a permission not in [allowed], or lets Android back the app up. */
+// Every place Android can back up from. The data extraction rules have to exclude each one, whole, from every
+// kind of transfer: a section that's missing, or a domain that isn't excluded, is copied in full.
+val backupDomains =
+    setOf(
+        "root",
+        "file",
+        "database",
+        "sharedpref",
+        "external",
+        "device_root",
+        "device_file",
+        "device_database",
+        "device_sharedpref",
+    )
+
+/**
+ * Fails if the merged manifest asks for a permission not in [allowed], or if it or its data extraction rules
+ * let Android copy the app's data off the device.
+ */
 abstract class CheckMergedManifest : DefaultTask() {
     @get:InputFile
     @get:PathSensitive(PathSensitivity.NONE)
@@ -94,11 +112,62 @@ abstract class CheckMergedManifest : DefaultTask() {
     @get:Input
     abstract val allowed: SetProperty<String>
 
+    /** The variant's resource directories, so a build type or flavour can't replace the rules unseen. */
+    @get:InputFiles
+    @get:PathSensitive(PathSensitivity.RELATIVE)
+    abstract val resources: ConfigurableFileCollection
+
+    @get:Input
+    abstract val domains: SetProperty<String>
+
+    private fun parse(file: File): org.w3c.dom.Element {
+        val factory = DocumentBuilderFactory.newInstance().apply { isNamespaceAware = true }
+        return factory.newDocumentBuilder().parse(file).documentElement
+    }
+
+    private fun children(element: org.w3c.dom.Element): List<org.w3c.dom.Element> =
+        (0 until element.childNodes.length).mapNotNull { element.childNodes.item(it) as? org.w3c.dom.Element }
+
+    /** What's wrong with the rules called [reference] in the manifest, in every file that defines them. */
+    private fun ruleProblems(reference: String): List<String> {
+        val name = reference.removePrefix("@xml/")
+        val files =
+            resources.files.flatMap { res ->
+                res
+                    .listFiles { dir -> dir.name == "xml" || dir.name.startsWith("xml-") }
+                    .orEmpty()
+                    .map { it.resolve("$name.xml") }
+                    .filter { it.isFile }
+            }
+        if (files.isEmpty()) {
+            return listOf(
+                "android:dataExtractionRules is \"$reference\", which isn't in the app's resources",
+            )
+        }
+        return files.flatMap { file ->
+            val sections = children(parse(file))
+            val missing =
+                (listOf("cloud-backup", "device-transfer") - sections.map { it.tagName }.toSet())
+                    .map { "<$it> is missing, so everything is copied" }
+            val open =
+                sections.flatMap { section ->
+                    val rules = children(section)
+                    val excluded =
+                        rules
+                            .filter { it.tagName == "exclude" && !it.hasAttribute("path") }
+                            .map { it.getAttribute("domain") }
+                            .toSet()
+                    (domains.get() - excluded).sorted().map { "<${section.tagName}> doesn't exclude all of \"$it\"" } +
+                        rules.filter { it.tagName == "include" }.map { "<${section.tagName}> has an <include>" }
+                }
+            (missing + open).map { "$it (${file.path})" }
+        }
+    }
+
     @TaskAction
     fun check() {
         val android = "http://schemas.android.com/apk/res/android"
-        val factory = DocumentBuilderFactory.newInstance().apply { isNamespaceAware = true }
-        val root = factory.newDocumentBuilder().parse(manifest.get().asFile).documentElement
+        val root = parse(manifest.get().asFile)
         val problems = mutableListOf<String>()
 
         // uses-permission, uses-permission-sdk-23 and any later variant of it.
@@ -117,9 +186,8 @@ abstract class CheckMergedManifest : DefaultTask() {
             val value = application.getAttributeNS(android, attribute)
             if (value != "false") problems += "android:$attribute must be \"false\", but is \"$value\""
         }
-        if (application.getAttributeNS(android, "dataExtractionRules").isEmpty()) {
-            problems += "android:dataExtractionRules is missing"
-        }
+        val rules = application.getAttributeNS(android, "dataExtractionRules")
+        problems += if (rules.isEmpty()) listOf("android:dataExtractionRules is missing") else ruleProblems(rules)
 
         if (problems.isNotEmpty()) {
             throw GradleException(
@@ -174,14 +242,18 @@ subprojects {
             }
         extensions.configure<ApplicationAndroidComponentsExtension> {
             onVariants { variant ->
+                val variantName = variant.name.replaceFirstChar { it.uppercase() }
                 val checkManifest =
-                    tasks.register<CheckMergedManifest>(
-                        "check${variant.name.replaceFirstChar { it.uppercase() }}MergedManifest",
-                    ) {
+                    tasks.register<CheckMergedManifest>("check${variantName}MergedManifest") {
                         manifest.set(variant.artifacts.get(SingleArtifact.MERGED_MANIFEST))
                         allowed.set(allowedPermissions)
+                        variant.sources.res?.let { resources.from(it.all) }
+                        domains.set(backupDomains)
                     }
                 checkMergedManifest.configure { dependsOn(checkManifest) }
+                // And before packaging, so assembleRelease or bundleRelease alone can't skip it.
+                val packaging = setOf("package$variantName", "package${variantName}Bundle")
+                tasks.matching { it.name in packaging }.configureEach { dependsOn(checkManifest) }
             }
         }
         tasks.matching { it.name == "check" }.configureEach { dependsOn(checkMergedManifest) }
