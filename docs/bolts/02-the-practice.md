@@ -1,0 +1,145 @@
+# Bolt 2: the practice
+
+The questions and prompts, what a session holds, what the two modes allow, and the Markdown a session turns into. All of it is pure shared code and resources: no storage (bolt 3) and no screens (bolt 4).
+
+## In scope
+
+### The quoted text
+
+In `composeResources/values/practice.xml`, word for word as below. "Quoted" means The School of Life's words; nothing else of theirs is in the app. The one change of wording is "I" for "we" in `anxious_ok`. Two of the `hints_excited` stop before the rest of their line in the article, and all three end with a full stop.
+
+| Key | Text |
+|---|---|
+| `question_anxious` | What am I presently anxious about? |
+| `question_upset` | What am I presently upset about? |
+| `question_excited` | What am I presently excited about? |
+
+Hints for the fragments, shown one by one:
+
+| Key | Hints, quoted |
+|---|---|
+| `hints_anxious` | Work · Relationships · Children/Parents · Health · Money · Things I have to do |
+| `hints_upset` | How have others hurt you? · What are you sad, distressed, nostalgic, wounded about? |
+| `hints_excited` | Moments of envy. · Day dreams. · How nice someone or something was. |
+
+Prompts for unpacking. The key is the prompt's ID, stored with every answer, so it never changes meaning and is never reused. **S** marks the ones short mode shows.
+
+| Key | Prompt, quoted | |
+|---|---|---|
+| `anxious_steps` | What steps do you need to take? | S |
+| `anxious_others` | What do others need to do? | |
+| `anxious_when` | What needs to happen when? | |
+| `anxious_feeling` | Describe the feeling in more detail. | |
+| `anxious_points_to` | What do you feel it points to? | |
+| `anxious_dangers` | What are the real dangers? | S |
+| `anxious_ok` | How might I still be OK, even if it all fell apart? | |
+| `upset_bothers` | What is it about these things that bothers you? Go into as much detail as possible. | S |
+| `upset_friend` | If this had happened to a friend, how would you advise them? What might you say? | S |
+| `excited_describe` | Describe your excitement as if to a sympathetic, interested friend. | |
+| `excited_missing` | This exciting thing holds a clue to what is missing in your life; what might be missing? | S |
+| `excited_talk` | If this thing could talk, what might it tell me? | |
+| `excited_change` | If this thing could try to change my life, what changes might it advise? | S |
+| `excited_like_this` | If other parts of my life were more like this, what might they be like? | |
+
+The anxious prompts are shown under three headings: **Practical** (the first three) and **Emotional** (the next two), both quoted, and **The worst case** (the last two), which is ours.
+
+### The credit
+
+`credit` is plain text, at the foot of every export and, from bolt 7, on the about screen:
+
+> Questions and prompts quoted, with small changes, from "Philosophical Meditation" by The School of Life, https://www.theschooloflife.com/thebookoflife/philosophical-meditation-2/
+
+### Our own words
+
+Written for this project, in the same file under their own comment.
+
+| Key | Text |
+|---|---|
+| `fragments_help` | Just list them. A word or a name is enough, and nothing needs solving yet. |
+| `fragments_help_upset` | Assume something did upset you, even if nothing comes to mind. Small things count. |
+| `unpack_help` | Pick the one or two that matter most. Skip any prompt that doesn't help. |
+| `unpack_help_short` | Pick the one that matters most, from any of the three questions. |
+| `comes_to_anxious` | What it comes to: a few steps, or a fear that's now a known size. |
+| `comes_to_upset` | What it comes to: what actually hurt. |
+| `comes_to_excited` | What it comes to: something you'd like more of. |
+| `how_it_works` | Three paragraphs: "Three questions, in order: what you're anxious, upset and excited about." "For each one, first write down whatever comes up, in a word or two. Then pick one or two of those and work through a few prompts." "Expect it to be messy. You can skip prompts, stop whenever you like and finish later." |
+
+### The session
+
+In `io.github.thyselfapp.session`, immutable types:
+
+- `Question`: `ANXIOUS`, `UPSET`, `EXCITED`, in that order. `Mode`: `FULL`, `SHORT`.
+- `Session`: `id` (a random UUID as text), `startedAt` (an `Instant`), `offset` (the device's UTC offset at that moment), `mode`, `finishedAt` (an `Instant`, or null for a draft) and one `QuestionNotes` per question, in order. `date` and `time` come from `startedAt` and `offset`, never from the device's current zone.
+- `QuestionNotes`: the question, its text as shown when the session started, and its fragments in order.
+- `Fragment`: `id` (a UUID), `text`, `chosen`, its `Answer`s and `comesTo`, the closing line.
+- `Answer`: the prompt's ID, **the prompt's text as it was shown** and what was written.
+
+**An offset, not a zone name.** It's all that's needed to show when a session started, and it can't go wrong later: a zone name may be missing on an older phone a backup is restored to, and a zone's rules can be corrected and move an old session to another day.
+
+No type's `toString` contains anything the user wrote: those that hold text override it.
+
+### What the modes allow
+
+Pure functions on `Session`, each returning a new one:
+
+- **Adding a fragment:** trimmed, line breaks turned into spaces, blank ones ignored. Full mode takes any number. Short mode takes one per question.
+- **Choosing:** full mode allows up to two per question, short mode one in the whole session. In short mode, choosing another moves the choice. In full mode, a third is refused until one is put back.
+- **Un-choosing keeps what was written** on that fragment, so a change of mind loses nothing. It comes back when the fragment is chosen again. Exports leave it out.
+- **Removing a fragment** removes what was written on it. `hasWriting` says whether there is any, so bolt 4 can ask first.
+- **Answering:** stores the text exactly as typed. A blank answer is the same as none.
+- **Finishing:** allowed at any time. A session with no fragments is `isEmpty`, and bolt 4 discards it instead of finishing it.
+
+### The export
+
+`io.github.thyselfapp.export`, pure: a session or a list of them in, a `String` out. Its fixed words come from `composeResources/values/export.xml`, passed in, so the renderer does no loading. Dates and times are in English and 24-hour form, like the text around them.
+
+**One session**, laid out as in [PLAN.md](../PLAN.md#export):
+
+- Title `# Philosophical meditation: Tuesday 8 December 2026`, then `Full session, started 07:12.` or `Short session, started 07:12.`, with ` Not finished.` added to a draft.
+- One paragraph saying what the practice is and how to read what follows, worded for the mode:
+  - Full: "Three questions, from The School of Life's practice of philosophical meditation. For each, fragments are listed first, without explanation. Then one or two are unpacked with the prompts shown."
+  - Short: "Three questions, from The School of Life's practice of philosophical meditation. For each, one fragment is noted, without explanation. Then one of the three is unpacked with the prompts shown."
+- `## 1. What am I presently anxious about?` and so on, all three always, with the text stored in the session.
+- `Fragments: one, two, three`, separated by semicolons instead when any fragment has a comma in it. `Nothing written.` when there are none.
+- For each chosen fragment with something written on it, `### Unpacked: the fragment`, then each answer under its prompt in bold, in the order of the table above, then `**What it comes to:** …`. An answer whose prompt ID isn't known goes after the known ones, with its stored text.
+- A rule and the credit.
+
+**A range** takes two dates and the sessions, and picks for itself: finished sessions whose `date` is in the range, oldest first. Title `# Philosophical meditation: 1 December 2026 to 8 December 2026` (one date when both are the same), `3 sessions.`, one paragraph explaining both modes, then each session with every heading one level down. The credit comes once, at the end.
+
+- Range paragraph: "Each session asks three questions, from The School of Life's practice of philosophical meditation. Fragments are listed first, without explanation. Then one or two are unpacked with the prompts shown. A short session has one fragment for each question and unpacks one of the three."
+
+**What the user typed can't change the structure.** A line of theirs that Markdown would read as a heading, a rule or a code fence (it starts with `#`, or is made only of `-`, `=`, `*` or `_`, or starts with three backticks or tildes, after up to three spaces) gets a backslash in front of that first character. Nothing else is changed, so lists, emphasis and line breaks stay as typed.
+
+### Tests
+
+- The quoted text: a JVM test reads `practice.xml` and compares every string above with a copy in the test, and checks no other string claims to be quoted.
+- The modes: each rule above, including that un-choosing and choosing again gives the writing back.
+- The export: golden files in `shared/src/androidHostTest/resources/testdata/export/`, with invented content that reads as invented. Full, short, draft, nothing written, commas in fragments, lines that look like structure, an unknown prompt ID, a range, a range over a clock change, and a session started at 00:30 at UTC+13.
+- `toString` of every type, with a marker word in each text field, never contains it.
+
+## Protected changes this spec covers
+
+- **Quoted text and credit:** exactly the tables and the credit above, in `practice.xml`.
+- **Dependency:** `org.jetbrains.kotlinx:kotlinx-datetime` (Apache-2.0, Maven Central), as `api` of `shared`, for dates and offsets. `kotlin.time.Instant` and `kotlin.uuid.Uuid` come with Kotlin.
+
+Nothing here writes the user's words anywhere: the renderer returns a string, and bolt 5 decides where it goes.
+
+## Out of scope
+
+Saving (bolt 3), screens (bolt 4), the share sheet, clipboard and file sizes (bolt 5), the backup format (bolt 6). Editing a finished session: bolt 5's spec says whether that's allowed.
+
+## Acceptance criteria
+
+- `./gradlew check assembleDebug` passes, and the Kotlin compiles for iOS.
+- A full session rendered from the test's content reads like the sample in PLAN.md to someone who hasn't seen the app.
+- No string from the article is in the repository beyond the tables above.
+- The APK's permissions are unchanged.
+
+## PRs
+
+| PR | Contents | Expected tier |
+|---|---|---|
+| 1 | `kotlinx-datetime`: catalogue, build script, checksums | high (build script) |
+| 2 | The session types and what the modes allow | medium |
+| 3 | `practice.xml` and its test | medium |
+| 4 | The Markdown renderer, `export.xml` and golden files | medium |

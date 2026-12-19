@@ -46,7 +46,7 @@ Short lines of our own, a sentence or two each, shown where they help and never 
 
 ### What a session holds
 
-- When it started (an instant and the device's time zone then, so it's listed under the date it was started there), its mode, and whether it's finished.
+- When it started (an instant and the device's UTC offset then, so it's listed under the date it was started there), its mode, and whether it's finished.
 - For each question: its fragments in order, and which were chosen to unpack.
 - For each chosen fragment: an answer to each prompt the user filled in, and one closing line, **what it comes to** (steps, the cause, a direction). Empty prompts are fine and aren't exported.
 - **The prompt text as it was shown**, stored beside each answer, so an old session still reads and exports correctly if the wording changes later.
