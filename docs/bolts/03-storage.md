@@ -57,10 +57,10 @@ CREATE UNIQUE INDEX oneDraft ON session(finishedAtMillis IS NULL) WHERE finished
 
 ### The connection
 
-- `secure_delete` is turned on in the open helper's `onConfigure`, so deleted text is overwritten in the file, and read back after opening. The helper turns the write-ahead log off and `journal_mode` is set to `DELETE`, because deleted text could stay in a log or a kept journal. If any of these isn't as it should be, opening fails.
+- `secure_delete` is turned on in the open helper's `onConfigure`, so deleted text is overwritten in the file, and read back after opening. The helper turns the write-ahead log off and `journal_mode` is set to `DELETE`, because deleted text could stay in a log or a kept journal. If any of these isn't as it should be, opening fails with `OTHER`.
 - This overwrites the database file. It can't promise anything about what the phone's flash storage keeps underneath, and the privacy policy (bolt 8) won't say it does.
 - **A damaged database is never deleted.** Android's default is to delete a file SQLite calls corrupt, which would silently lose every session. The app's callback overrides `onCorruption` to leave the file alone.
-- **The file is checked before it's opened,** the same way on every platform, by reading its header: if it isn't an SQLite file it's damaged, and if its version is above this app's it's from a newer one. Either way it's left alone and opening fails. An empty file is treated as new: SQLite leaves one if the app is killed while first creating the database, and there's nothing in it to lose.
+- **The file is checked before it's opened,** the same way on every platform, by reading its header: if it isn't an SQLite file it's damaged, and if its version is above this app's it's from a newer one. Either way it's left alone and opening fails. If there's a journal beside it, a write was cut short: SQLite repairs the file from it as it opens, so only SQLite decides whether that one is damaged. An empty file is treated as new: SQLite leaves one if the app is killed while first creating the database, and there's nothing in it to lose.
 
 ### `SessionStore`
 
@@ -75,7 +75,7 @@ In `io.github.thyselfapp.storage`: the only way in or out of the database. One c
 - `finishedBetween(from: LocalDate, to: LocalDate)`: whole sessions, for exporting a range. The dates are compared in Kotlin, with each session's own offset. Unreadable sessions are left out and their IDs returned alongside, so an export can say so.
 - Long documents are read in pieces of 256K characters, at most 1 MB each, in one transaction, because Android refuses a row over about 2 MB.
 
-**An unreadable session** doesn't hide the others. It's in `history()`, marked unreadable, placed by its start in UTC if its offset is impossible. Its row is never written to, and it can be deleted.
+**An unreadable session** doesn't hide the others. It's in `history()`, which reads only the columns, so it marks the ones with an impossible offset or an unknown mode and places them by their start in UTC. Writing that can't be read shows up when the session is opened or exported. Its row is never written to, and it can be deleted.
 
 **Errors** are one type, `StorageException`, with a kind:
 
