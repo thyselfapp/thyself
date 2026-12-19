@@ -25,9 +25,9 @@ The article has three tiers: low (no human), medium (one person) and high (two p
 Owned by the maintainer in `.github/CODEOWNERS`, so GitHub requires the maintainer account's approval whatever the tier says. The agent can also use that account (see Enforcement), so for the agent this rule is enforced by `maintainer.py` and the merge gate hook, not by GitHub.
 
 - `.github/**`: CI workflows, PR templates, CODEOWNERS, the `main` ruleset
-- `.claude/**`, `CLAUDE.md`, `REVIEW.md`, `docs/review-policy.md`: the guardrails themselves
+- `.claude/**`, `CLAUDE.md`, `AGENTS.md` and `.mcp.json` in any folder, `REVIEW.md`, `docs/review-policy.md`: the guardrails themselves
 - `docs/bolts/**`: the specs. A spec is where the maintainer's decisions are written down, so changing one is changing a decision
-- Gradle scripts in either language (`*.gradle.kts`, `*.gradle`), `buildSrc/**`, `build-logic/**`, `gradle.properties` files, `gradle/wrapper/**`, `gradlew`, `gradlew.bat`, `scripts/**`: plugins, repositories, the wrapper, and the scripts that generate dependency verification
+- Gradle scripts in either language (`*.gradle.kts`, `*.gradle`), `buildSrc/**`, `build-logic/**`, `gradle.properties` files, `gradle/wrapper/**`, `gradle/gradle-daemon-jvm.properties`, `gradlew`, `gradlew.bat`, `scripts/**`: plugins, repositories, the wrapper, and the scripts that generate dependency verification
 - `config/**`, `.editorconfig` files, `lint.xml`, lint and detekt baselines: lint and formatting rules
 - `LICENSE`, signing and release configuration (keystores, `keystore.properties`), `fastlane/**` changelogs, version bumps
 

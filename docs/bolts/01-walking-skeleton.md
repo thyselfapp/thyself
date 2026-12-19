@@ -59,7 +59,7 @@ Copied from Drying Day and changed only as listed:
 |---|---|
 | `docs/review-policy.md` | The protected changes and "never covered" list from PLAN.md's "What changes from Drying Day's rules"; examples that mention weather, location or thresholds rewritten for this app |
 | `REVIEW.md` | The app's purpose; "What Important means here" from PLAN.md; "Always check" rewritten: no user text in logs, exceptions or notifications; user-facing text in string resources; times shown in the zone stored with the session; export and backup changes come with golden-file or round-trip tests; no network; no quoted article text beyond the agreed list |
-| `.github/CODEOWNERS` | Unchanged apart from the header comment. `@frangipanes` stays the owner |
+| `.github/CODEOWNERS` | `@frangipanes` stays the owner. Added: `gradle/gradle-daemon-jvm.properties`, `*.p12`, `*.pfx`, `.mcp.json`, `AGENTS.md`, and `CLAUDE.md` and `.claude/` in any folder; the policy lists them too |
 | `.github/rulesets/main.json` | Unchanged |
 | `.github/pull_request_template.md` | Unchanged |
 | `.claude/settings.json` | Unchanged |

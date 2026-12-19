@@ -9,7 +9,8 @@ the SHA-1 its repository publishes.
 
 The list is rebuilt from empty, so versions no longer used drop out. If a file
 in the last committed list comes back with a different checksum, the script
-stops and puts the old metadata back: published files should never change.
+stops and puts the old metadata back: published files should never change. To
+accept a change you can explain, commit its new checksum first.
 
 Run from the repository root:  python3 scripts/update-verification-metadata.py
 """
@@ -106,8 +107,12 @@ def regenerate(old):
     before, after = checksums(committed), checksums(xml)
     changed = [":".join(key) for key in sorted(before.keys() & after.keys()) if before[key] != after[key]]
     if changed:
-        sys.exit("Checksums changed for files already listed. Find out why before trusting them:\n  "
-                 + "\n  ".join(changed))
+        message = ("Checksums changed for files already listed. Find out why before trusting them:\n  "
+                   + "\n  ".join(changed))
+        if old != committed:
+            message += (f"\n{METADATA} already differed from the last commit, and has been left that way. "
+                        "It may trust these files: check git diff.")
+        sys.exit(message)
     return xml
 
 
