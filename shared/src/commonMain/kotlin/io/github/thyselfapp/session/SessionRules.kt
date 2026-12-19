@@ -29,7 +29,7 @@ fun Session.canAddFragment(question: Question, text: String): Boolean {
 }
 
 fun Session.addFragment(question: Question, text: String, id: String = Uuid.random().toString()): Session {
-    if (!canAddFragment(question, text)) return this
+    if (!canAddFragment(question, text) || fragment(id) != null) return this
     val fragment = Fragment(id, tidy(text), chosen = false, answers = emptyList(), comesTo = "")
     return copy(notes = notes.map { if (it.question == question) it.copy(fragments = it.fragments + fragment) else it })
 }

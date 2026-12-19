@@ -3,6 +3,7 @@ package io.github.thyselfapp.session
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNotEquals
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
@@ -11,8 +12,8 @@ class SessionRulesTest {
 
     @Test
     fun addTrimsAndTurnsLineBreaksIntoSpaces() {
-        val s = newSession().addFragment(Question.ANXIOUS, "  one\r\ntwo\u2028three\n ", "a")
-        assertEquals("one two three", s.fragments(Question.ANXIOUS).single().text)
+        val s = newSession().addFragment(Question.ANXIOUS, "  one\r\ntwo\u2028three\u0085four\rfive\n ", "a")
+        assertEquals("one two three four five", s.fragments(Question.ANXIOUS).single().text)
         assertFalse(s.isEmpty())
     }
 
@@ -193,6 +194,42 @@ class SessionRulesTest {
         assertSame(done, done.removeFragment(id))
         assertSame(done, done.answer(id, shown(Prompt.ANXIOUS_STEPS), "a"))
         assertSame(done, done.setComesTo(id, "a"))
+    }
+
+    @Test
+    fun aChangeTouchesOnlyItsOwnFragment() {
+        val (s0, a) = newSession().withFragment(Question.ANXIOUS, "a")
+        val (s1, b) = s0.withFragment(Question.ANXIOUS, "b")
+        val (s2, c) = s1.withFragment(Question.UPSET, "c")
+        val s = s2.choose(a).choose(b).choose(c).setComesTo(b, "b's").setComesTo(c, "c's")
+        fun Session.others() = notes.flatMap { it.fragments }.filter { it.id != a }
+        val changed = listOf(
+            s.editFragment(a, "new"),
+            s.unchoose(a),
+            s.answer(a, shown(Prompt.ANXIOUS_STEPS), "x"),
+            s.setComesTo(a, "a's"),
+            s.removeFragment(a),
+        )
+        for (after in changed) {
+            assertNotEquals(s, after)
+            assertEquals(s.others(), after.others())
+        }
+    }
+
+    @Test
+    fun anIdInUseIsNotAddedAgain() {
+        val (s, id) = newSession().withFragment(Question.ANXIOUS, "x")
+        assertSame(s, s.addFragment(Question.UPSET, "y", id))
+    }
+
+    @Test
+    fun anAnswerToAnUnknownPromptIsKept() {
+        val (s0, id) = newSession().withFragment(Question.ANXIOUS, "x")
+        val old = Answer("gone", "Old prompt", "kept")
+        val s = s0.choose(id).mapFragment(id) { it.copy(answers = listOf(old)) }
+        val after = s.answer(id, shown(Prompt.ANXIOUS_STEPS), "new").fragments(Question.ANXIOUS).single()
+        assertEquals(listOf("gone", "anxious_steps"), after.answers.map { it.promptId })
+        assertEquals(old, after.answers.first())
     }
 
     @Test

@@ -5,6 +5,7 @@ import kotlinx.datetime.LocalTime
 import kotlinx.datetime.UtcOffset
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNotEquals
 import kotlin.test.assertNull
@@ -38,6 +39,26 @@ class SessionTest {
         assertEquals(6, Prompt.entries.count { it.inShortMode })
         assertEquals(Prompt.UPSET_FRIEND, Prompt.fromId("upset_friend"))
         assertNull(Prompt.fromId("unknown"))
+    }
+
+    @Test
+    fun aSessionThatBreaksTheRulesCannotBeMadeAndTheErrorHoldsNoText() {
+        val marker = "MARKERWORD"
+        val answer = Answer("p", marker, marker)
+        val f = Fragment("a", marker, chosen = true, answers = listOf(answer), comesTo = marker)
+        val good = newSession().notes
+        val bad = listOf(
+            good.drop(1),
+            good.reversed(),
+            good + QuestionNotes(Question.UPSET, marker, emptyList()),
+            good.map { it.copy(fragments = listOf(f)) },
+            listOf(good[0].copy(fragments = listOf(f.copy(text = " ")))) + good.drop(1),
+            listOf(good[0].copy(fragments = listOf(f.copy(answers = listOf(answer, answer))))) + good.drop(1),
+        )
+        for (notes in bad) {
+            val e = assertFailsWith<IllegalArgumentException> { newSession().copy(notes = notes) }
+            assertFalse(e.toString().contains(marker))
+        }
     }
 
     @Test
