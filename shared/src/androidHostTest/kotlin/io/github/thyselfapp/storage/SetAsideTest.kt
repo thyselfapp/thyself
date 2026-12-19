@@ -43,6 +43,17 @@ class SetAsideTest : StoreTest() {
     }
 
     @Test
+    fun tryingAgainHalfWayKeepsTheFileWithItsJournal() {
+        file.writeBytes(ByteArray(300) { 7 })
+        File(dir, "thyself.db.damaged-1-journal").writeBytes(byteArrayOf(1))
+        val store = store()
+        assertKind(Kind.DAMAGED) { store.draft() }
+        run { store.setAside() }
+        assertTrue(File(dir, "thyself.db.damaged-1").exists())
+        assertContentEquals(byteArrayOf(1), File(dir, "thyself.db.damaged-1-journal").readBytes())
+    }
+
+    @Test
     fun aSecondSetAsideDoesNotOverwriteTheFirst() {
         repeat(2) {
             file.writeBytes(ByteArray(300) { i -> (i + 7).toByte() })

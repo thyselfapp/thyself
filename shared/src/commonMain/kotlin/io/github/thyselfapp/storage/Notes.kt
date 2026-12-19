@@ -141,6 +141,7 @@ internal fun toSession(row: SelectRow, notesText: String): Session = try {
         row.finishedAtMillis?.let(Instant::fromEpochMilliseconds),
         notes,
     )
-} catch (_: Throwable) {
+} catch (_: Exception) {
+    // Not an Error: running out of memory says nothing about the session.
     throw StorageException(Kind.UNREADABLE)
 }

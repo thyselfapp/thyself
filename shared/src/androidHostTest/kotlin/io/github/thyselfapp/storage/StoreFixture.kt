@@ -60,6 +60,10 @@ open class StoreTest {
     protected fun store(secureDelete: Boolean = true, maxPages: Int? = null) =
         SessionStore(source(secureDelete, maxPages), Dispatchers.IO)
 
+    /** A store whose every attempt to open runs out of memory. */
+    protected fun storeWithoutMemory() =
+        SessionStore(FileDatabaseSource(file, { throw OutOfMemoryError() }, ::jdbcKind), Dispatchers.IO)
+
     protected fun <T> run(block: suspend () -> T): T = runBlocking { block() }
 
     protected fun assertKind(kind: Kind, block: suspend () -> Any?) {

@@ -1,4 +1,4 @@
-@file:Suppress("MagicNumber")
+@file:Suppress("MagicNumber", "InjectDispatcher")
 
 package io.github.thyselfapp.storage
 
@@ -6,12 +6,20 @@ import io.github.thyselfapp.session.Mode
 import io.github.thyselfapp.session.newSession
 import io.github.thyselfapp.session.startSession
 import io.github.thyselfapp.session.texts
+import io.github.thyselfapp.storage.StorageException.Kind
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.UtcOffset
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertIs
+import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 
 class HistoryTest : StoreTest() {
@@ -37,6 +45,27 @@ class HistoryTest : StoreTest() {
         assertEquals(LocalDate(2026, 12, 8), first.date)
         assertEquals(UtcOffset(hours = 13), first.offset)
         assertEquals(Mode.SHORT, first.mode)
+    }
+
+    @Test
+    fun historyFollowsChangesAndEndsWhenAnotherCallFindsDamage() = runBlocking {
+        val store = store()
+        val seen = Channel<List<String>>(Channel.UNLIMITED)
+        val end = async(Dispatchers.IO) {
+            runCatching { store.history().collect { list -> seen.send(list.map { it.id }) } }.exceptionOrNull()
+        }
+        withTimeout(10.seconds) {
+            assertEquals(emptyList(), seen.receive())
+            val s = newSession()
+            store.start(s)
+            store.save(s.finished())
+            while (seen.receive() != listOf(s.id)) Unit
+            file.writeBytes(file.readBytes().also { for (i in 4096 until it.size) it[i] = 0x7f })
+            assertFailsWith<StorageException> { store.session(s.id) }
+            assertEquals(Kind.DAMAGED, assertIs<StorageException>(end.await()).kind)
+            store.setAside()
+            assertEquals(emptyList(), store.history().first())
+        }
     }
 
     @Test

@@ -83,6 +83,11 @@ class OpeningTest : StoreTest() {
     }
 
     @Test
+    fun runningOutOfMemoryIsNotAStorageError() {
+        assertFailsWith<OutOfMemoryError> { run { storeWithoutMemory().draft() } }
+    }
+
+    @Test
     fun openingFailsIfSecureDeleteIsNotOn() {
         assertKind(Kind.OTHER) { store(secureDelete = false).draft() }
     }

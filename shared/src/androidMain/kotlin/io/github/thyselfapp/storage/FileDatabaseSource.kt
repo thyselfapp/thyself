@@ -18,9 +18,10 @@ internal class FileDatabaseSource(
     override fun open(): SqlDriver {
         val header = ByteArray(HEADER_SIZE)
         val size = if (file.exists()) file.length() else 0L
-        val read = if (size > 0) RandomAccessFile(file, "r").use { it.read(header) } else 0
+        val read = minOf(size, HEADER_SIZE.toLong()).toInt()
+        if (read > 0) RandomAccessFile(file, "r").use { it.readFully(header, 0, read) }
         val hasJournal = File(file.path + "-journal").length() > 0
-        checkHeader(header.copyOf(maxOf(read, 0)), size, hasJournal, ThyselfDatabase.Schema.version)
+        checkHeader(header.copyOf(read), size, hasJournal, ThyselfDatabase.Schema.version)
         val driver = createDriver()
         try {
             verifySettings(driver)
@@ -31,10 +32,12 @@ internal class FileDatabaseSource(
         return driver
     }
 
+    // The file goes last: SQLite deletes a journal it finds beside a new file. So a name is taken once its file is
+    // there, and trying again after a failure half way puts the file with the journal already moved.
     override fun setAside() {
         val dir = file.absoluteFile.parentFile
         var n = 1
-        while (sidecars.any { File(dir, "${file.name}.damaged-$n$it").exists() }) n++
+        while (File(dir, "${file.name}.damaged-$n").exists()) n++
         for (suffix in sidecars.reversed()) {
             val from = File(dir, file.name + suffix)
             if (from.exists() && !from.renameTo(File(dir, "${file.name}.damaged-$n$suffix"))) {

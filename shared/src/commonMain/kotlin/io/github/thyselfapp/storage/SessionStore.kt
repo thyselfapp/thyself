@@ -12,10 +12,14 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.merge
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.withContext
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.UtcOffset
@@ -65,6 +69,9 @@ private class Connection(private val source: DatabaseSource) {
     @Volatile
     var stuck: Kind? = null
 
+    /** Changes when the database in use stops being it, so that whoever is following it stops too. */
+    val epoch = MutableStateFlow(0)
+
     fun queries(): SessionQueries {
         stuck?.let { throw StorageException(it) }
         queries?.let { return it }
@@ -74,9 +81,12 @@ private class Connection(private val source: DatabaseSource) {
     }
 
     fun translate(e: Throwable): StorageException {
-        if (e is CancellationException) throw e
+        if (e is CancellationException || e is Error) throw e
         val error = e as? StorageException ?: StorageException(source.classify(e))
-        if (error.kind == Kind.DAMAGED || error.kind == Kind.NEWER) stuck = error.kind
+        if (stuck == null && (error.kind == Kind.DAMAGED || error.kind == Kind.NEWER)) {
+            stuck = error.kind
+            epoch.update { it + 1 }
+        }
         return error
     }
 
@@ -87,6 +97,7 @@ private class Connection(private val source: DatabaseSource) {
         queries = null
         source.setAside()
         stuck = null
+        epoch.update { it + 1 }
     }
 }
 
@@ -146,10 +157,14 @@ class SessionStore internal constructor(source: DatabaseSource, io: CoroutineDis
     /** Null if there's none. */
     suspend fun session(id: String): Session? = inTransaction { read(id) }
 
-    /** Newest first. Collecting it again after an error starts it over. */
+    /** Newest first. Ends with an error if any call finds the file damaged; collecting it again starts it over. */
     fun history(): Flow<List<HistoryEntry>> = flow {
+        val epoch = connection.epoch.value
         val q = withContext(dispatcher) { connection.queries() }
-        emitAll(q.finishedHeaders(::entry).asFlow().mapToList(dispatcher).map { it.sortedForHistory() })
+        val entries = q.finishedHeaders(::entry).asFlow().mapToList(dispatcher).map { it.sortedForHistory() }
+        val stopped = connection.epoch.filter { it != epoch }
+            .map<Int, List<HistoryEntry>> { throw StorageException(Kind.DAMAGED) }
+        emitAll(merge(entries, stopped))
     }.catch { throw connection.translate(it) }
 
     /** Sessions that started on those dates, by their own offsets. A row with no date it can have is unreadable. */
@@ -207,7 +222,7 @@ private fun SessionQueries.read(id: String): Session? {
 private fun entry(id: String, startedAtMillis: Long, offsetSeconds: Long, mode: String): HistoryEntry = try {
     val (start, offset) = decodeStart(startedAtMillis, offsetSeconds)
     HistoryEntry.Finished(id, start, offset, decodeMode(mode) ?: error("Unknown mode"))
-} catch (_: Throwable) {
+} catch (_: Exception) {
     HistoryEntry.Unreadable(id, Instant.fromEpochMilliseconds(startedAtMillis))
 }
 
