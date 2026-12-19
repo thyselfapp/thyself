@@ -115,9 +115,9 @@ Pure functions on `Session`, each returning a new one. **A call that isn't allow
 
 **What's stored can't change the structure.** Every stored string is made safe as it's printed, whether it was typed or came from a backup. `\r\n`, `\r`, U+0085, U+2028 and U+2029 count as line breaks.
 
-- **On one line** (fragments, question and prompt text): line breaks become spaces, and a run of `#` at the end gets a backslash in front, or a heading would swallow it. A fragment on a `- ` line also follows the next rule.
+- **On one line** (fragments, question and prompt text): line breaks become spaces, and a run of `#` at the end (spaces after it don't count) gets a backslash in front, or a heading would swallow it. A fragment on a `- ` line also follows the next rule.
 - **Over several lines** (answers and what it comes to): blank lines at the start and end are dropped. A line gets a backslash in front of its first character that isn't a space or tab when it starts with one to six `#` and then a space, a tab or nothing; starts with three or more backticks or tildes; or is made only of `-`, `=`, `*` or `_`, with or without spaces between them.
-- **Everywhere:** a `<` followed by a letter, `/`, `!` or `?` gets a backslash, because HTML, a comment above all, could hide the rest of the document.
+- **Everywhere:** a `<` followed by a letter, `/`, `!` or `?` gets a backslash, because HTML, a comment above all, could hide the rest of the document. Backslashes already right before it are doubled, or they would cancel the new one.
 
 Nothing else is changed, so lists, emphasis and line breaks stay as typed.
 
