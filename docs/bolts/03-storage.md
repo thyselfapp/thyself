@@ -10,7 +10,7 @@ Every session is kept on the phone, saved as it's written, and lost only when th
 
 ### The schema, version 1
 
-In `shared/src/commonMain/sqldelight/io/github/thyselfapp/db/`, for the SQLite 3.18 that Android 8 has (SQLDelight's default dialect):
+One row for each session, in `shared/src/commonMain/sqldelight/io/github/thyselfapp/db/Session.sq`, for the SQLite 3.18 that Android 8 has (SQLDelight's default dialect):
 
 ```sql
 CREATE TABLE session (
@@ -18,69 +18,74 @@ CREATE TABLE session (
   startedAtMillis INTEGER NOT NULL,
   offsetSeconds INTEGER NOT NULL,
   mode TEXT NOT NULL,
-  finishedAtMillis INTEGER
+  finishedAtMillis INTEGER,
+  notes TEXT NOT NULL
 );
 
-CREATE TABLE questionNotes (
-  sessionId TEXT NOT NULL REFERENCES session(id) ON DELETE CASCADE,
-  question TEXT NOT NULL,
-  text TEXT NOT NULL,
-  PRIMARY KEY (sessionId, question)
-);
-
-CREATE TABLE fragment (
-  id TEXT NOT NULL PRIMARY KEY,
-  sessionId TEXT NOT NULL,
-  question TEXT NOT NULL,
-  position INTEGER NOT NULL,
-  text TEXT NOT NULL,
-  chosen INTEGER NOT NULL,
-  comesTo TEXT NOT NULL,
-  FOREIGN KEY (sessionId, question) REFERENCES questionNotes(sessionId, question) ON DELETE CASCADE
-);
-
-CREATE TABLE answer (
-  fragmentId TEXT NOT NULL REFERENCES fragment(id) ON DELETE CASCADE,
-  promptId TEXT NOT NULL,
-  promptText TEXT NOT NULL,
-  position INTEGER NOT NULL,
-  text TEXT NOT NULL,
-  PRIMARY KEY (fragmentId, promptId)
-);
-
-CREATE INDEX fragmentSession ON fragment(sessionId);
-CREATE INDEX sessionStarted ON session(startedAtMillis);
+-- At most one unfinished session.
+CREATE UNIQUE INDEX oneDraft ON session(finishedAtMillis IS NULL) WHERE finishedAtMillis IS NULL;
 ```
 
+`notes` is everything the user wrote and the text it was written under, as one JSON document:
+
+```json
+[
+  {
+    "question": "anxious",
+    "text": "What am I presently anxious about?",
+    "fragments": [
+      {
+        "id": "5f0c…",
+        "text": "the boiler",
+        "chosen": true,
+        "answers": [
+          { "prompt": "anxious_steps", "promptText": "What steps do you need to take?", "text": "Ring the plumber." }
+        ],
+        "comesTo": "One phone call."
+      }
+    ]
+  }
+]
+```
+
+- **Why one document and not a table for each kind of thing:** a session is always written and read whole. One row can't be half saved, lose its children to a cascade, or mix them with another session's. It's a few kilobytes, so writing it on every change is cheap. Bolt 6's backup can use the same shape.
 - `mode` is `full` or `short`, and `question` is `anxious`, `upset` or `excited`: fixed words in the code, not the enum names, so renaming one can't break stored data.
-- Instants are kept to the millisecond. `startSession` and finishing round to it, so a session read back equals the one saved.
+- Every field is always written. Reading is strict: an unknown word, a missing field or a missing question makes the session unreadable (below), never half read.
+- Instants are kept to the millisecond. `startSession` and finishing round down to it, so a session read back equals the one saved.
 - The session's date isn't stored. It's worked out from the start and the offset.
+- No index holds anything the user wrote.
 
 ### The connection
 
-Set every time the database opens, before anything else: `foreign_keys = ON`, and `secure_delete = ON`, so deleted text is overwritten in the file. The write-ahead log stays off, because deleted text could stay in it.
-
-**A damaged database is never deleted.** Android's default is to delete a file SQLite calls corrupt, which would silently lose every session. The app's callback overrides `onCorruption` to leave the file alone. If the database can't be opened or read, for that or any other reason, the store says so, and nothing writes over the file. Bolt 4 shows it.
+- `secure_delete` is turned on in the open helper's `onConfigure`, so deleted text is overwritten in the file, and read back after opening. The write-ahead log stays off, because deleted text could stay in it. If either isn't as it should be, opening fails.
+- This overwrites the database file. It can't promise anything about what the phone's flash storage keeps underneath, and the privacy policy (bolt 8) won't say it does.
+- **A damaged database is never deleted.** Android's default is to delete a file SQLite calls corrupt, which would silently lose every session. The app's callback overrides `onCorruption` to leave the file alone.
+- **A database from a newer version of the app** is left alone too. The store checks the version itself, the same way on every platform.
 
 ### `SessionStore`
 
-In `io.github.thyselfapp.storage`, an interface with one implementation on SQLDelight. All its functions suspend and run on one background thread, so writes happen in order.
+In `io.github.thyselfapp.storage`: the only way in or out of the database. One class on SQLDelight, with one background thread that does all its reading and writing in order.
+
+**Writing.** A screen hands over each new `Session` and doesn't wait:
+
+- `keep(session)` remembers it as the newest version of that session and returns at once. The store writes it as soon as the thread is free. If changes come faster than they're written, only the newest **of each session** is written next. Finishing is the same call with a finished session, so starting another can't overtake it: sessions are written in the order they were first handed over.
+- A session that's finished in the database is never written again. A late write of its draft is dropped.
+- `delete(id)` drops anything waiting for that session, deletes the row, and ignores any later `keep` for that ID, so a deleted session can't come back.
+- `flush()` waits until nothing is waiting, or fails if a write did. Screens call it when finishing and when the app goes to the background.
+- It runs in a scope that outlives the screens, so leaving one doesn't cancel a write.
+
+**When a write fails,** nothing is dropped: the session stays in memory as waiting, `status` becomes `Failed` with the kind of problem, and the next `keep` or `retry()` tries again. `status` is a `StateFlow` of `Saved`, `Saving` or `Failed`.
+
+**Reading** sees what's waiting as well as what's written:
 
 - `draft()`: the unfinished session, or null.
-- `save(session)`: in one transaction, makes the rows match the session, writing only those that changed. Saving a new draft while a different one exists fails: **there's one draft at a time**, and the caller finishes or deletes the first.
-- `session(id)`, and `finished()`, a `Flow` of every finished session's ID, start, offset and mode, newest date first. It holds nothing the user wrote.
-- `finishedBetween(from, to)`: the full sessions, for exporting a range.
-- `delete(id)`.
+- `session(id)`, and `history()`, a `Flow` of every finished session's ID, start, offset and mode, by date and then start, newest first. It holds nothing the user wrote.
+- `finishedBetween(from: LocalDate, to: LocalDate)`: whole sessions, for exporting a range. The dates are compared in Kotlin, with each session's own offset.
+- Long documents are read in pieces, because Android refuses a row over about 2 MB.
 
-Each returns or throws one kind of error, `StorageException`, whose message never has user text in it. SQLite's own message can quote a value, so the original is not attached as its cause.
+**An unreadable session** doesn't hide the others. It's still in `history()`, reading it gives an error, its row is never written to, and it can be deleted. An unreadable draft is reported as one, and stays until the user deletes it.
 
-### `DraftSaver`
-
-Saves the draft as it's written, so a screen only has to hand over each new `Session`.
-
-- Each change is saved straight away, off the main thread. If changes come faster than they're written, only the newest is written next. Nothing waits for a pause in typing.
-- It runs in a scope that outlives the screen, so leaving doesn't cancel a save. `flush()` waits until the newest change is written, for finishing and for when the app goes to the background.
-- **If a save fails,** the session stays in memory, the state becomes `Failed`, and the next change or `retry()` tries again. Bolt 4 shows it. Nothing is dropped quietly.
+**Errors** are one type, `StorageException`, with a kind: `FULL` (no space), `DAMAGED`, `NEWER` (a newer app wrote it), `UNREADABLE` (one session), `OTHER`. Once the database is `DAMAGED` or `NEWER`, the store stops trying until the app restarts. The message never has user text in it, and the original isn't attached as the cause: SQLite's message can quote a value, and the JSON library's quotes its input.
 
 ### Migrations
 
@@ -88,27 +93,30 @@ There are none yet, but the way they're checked is set now:
 
 - `verifyMigrations` is on, and the schema of each released version is kept as a `.db` file beside the `.sq` files. `./gradlew check` fails if the migrations don't lead from each of them to the current schema.
 - From `v1.0.0` on, a schema change needs a `.sqm` migration, a new `.db` file and a test that opens an old database with invented content and reads every field back. Until then, version 1 can change freely.
-- No migration may drop a column or table that holds the user's words.
+- A change to the shape of `notes` counts as a schema change, with a new version and the same test.
+- No migration may lose anything the user wrote. Its test compares every session, and their number, before and after.
 
 ### Tests
 
-On the JVM, with SQLDelight's JDBC driver and the same connection settings:
+On the JVM, with SQLDelight's JDBC driver on a real file, with `secure_delete` given as a connection property:
 
-- A round trip for every field: both modes, drafts and finished, unchosen fragments with writing, unknown prompt IDs, emoji, very long text, line breaks and quotes.
-- Saving a changed session changes only the rows it has to, and removes rows for what was removed. Order is kept.
-- A second draft is refused, and the first is untouched.
-- Deleting removes every row of that session and no others. Its text is no longer anywhere in the file's bytes.
-- `DraftSaver`: fast changes end with the newest saved; a failure keeps the session and the next try saves it; `flush()` waits; cancelling the screen's scope doesn't cancel a save.
-- A damaged file, and one from a newer version, give an error and keep their bytes.
-- An exception's message and causes never contain a marker word that was being saved.
+- A round trip for every field: both modes, drafts and finished, unchosen fragments with writing, unknown prompt IDs, emoji, quotes and line breaks. One golden `notes` document, so its shape can't change by accident.
+- A second draft is refused by the database itself.
+- Finishing a session and starting another at once saves both. A late draft write doesn't reopen a finished session. Deleting while a write is waiting leaves nothing.
+- A failed write keeps the session, `flush()` reports it, and the next try saves it. Fast changes end with the newest saved. Cancelling a screen's scope doesn't cancel a write.
+- Deleting removes the row, and its text is in neither the database file nor its journal.
+- An unreadable session is listed, gives an error, doesn't change and can be deleted, and the others still read.
+- A damaged file, and one from a newer version, give the right kind of error and keep their bytes.
+- A marker word that was being saved or read is never in an exception's message or causes.
 
-On the emulator, recorded in the PR because CI has none: the file is in the no-backup directory, `adb shell bmgr` and a device transfer leave it out as far as the emulator can show, and a session survives the process being killed right after a change.
+On the emulators (API 26 and a current one), recorded in the PR because CI has none: the settings are as they should be when read back; the file is in the no-backup directory; a 3 MB answer reads back; a damaged file is kept; the statements run on Android 8's SQLite; and a session survives the process being killed right after a change.
 
 ## Protected changes this spec covers
 
-- **Schema:** version 1 exactly as above.
-- **Dependencies** (Maven Central, Apache-2.0), each at the version the PR checks:
-  - `app.cash.sqldelight:gradle-plugin` (the `app.cash.sqldelight` plugin), `app.cash.sqldelight:coroutines-extensions`, `app.cash.sqldelight:android-driver`, and, for iOS builds, `app.cash.sqldelight:native-driver`.
+- **Schema:** version 1 exactly as above, the shape of `notes` included, and the `.db` copy of it that migrations are checked against.
+- **Dependencies** (Apache-2.0, from Maven Central except where noted), each at the version the PR checks:
+  - `app.cash.sqldelight:gradle-plugin` (the `app.cash.sqldelight` plugin), `app.cash.sqldelight:coroutines-extensions`, `app.cash.sqldelight:android-driver`, and, for iOS builds, `app.cash.sqldelight:native-driver`. The Android driver brings `androidx.sqlite:sqlite` and `sqlite-framework` from Google Maven.
+  - `org.jetbrains.kotlinx:kotlinx-serialization-json` and Kotlin's own serialization plugin, for `notes`.
   - `org.jetbrains.kotlinx:kotlinx-coroutines-core`, which Compose already brings in, and `org.jetbrains.kotlinx:kotlinx-coroutines-test` for tests.
   - For tests only, `app.cash.sqldelight:sqlite-driver`, which brings `org.xerial:sqlite-jdbc`. It has native libraries and never goes in the APK.
 
@@ -129,5 +137,5 @@ Screens, including what a storage error looks like (bolt 4). Exports (bolt 5). T
 | PR | Contents | Expected tier |
 |---|---|---|
 | 1 | The dependencies, the plugin and `verifyMigrations` in the build, checksums, and the schema it needs to build | high (build scripts) |
-| 2 | `SessionStore`, the drivers and the connection settings | medium |
-| 3 | `DraftSaver` | medium |
+| 2 | Opening the database safely, the `notes` format, reading and writing one session | medium |
+| 3 | `SessionStore`: the queue, history, deleting, errors | medium |
