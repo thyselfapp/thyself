@@ -10,7 +10,7 @@ Reserve Important for findings that would:
 - Let the user's words leave the app's private database other than through an export they started: logs, exception messages, files outside the app's private storage, the clipboard without the sensitive flag, notifications
 - Add network access of any kind, or any permission
 - Crash, or show the wrong session
-- List a session under the wrong date, or show a time in a zone other than the one stored with it
+- List a session under the wrong date, or show a time in an offset other than the one stored with it
 - Pair an answer with the wrong prompt or fragment in the app, an export or a backup
 - Break F-Droid compatibility: a non-free dependency, Google Play Services, Firebase, a proprietary build step, or a dependency from outside Maven Central and Google Maven
 - Put personal content in the repository: real sessions, names, anything about the maintainer's own setup
@@ -34,7 +34,7 @@ Report at most three Nits per review.
 - Changes to the schema, the export format or the backup format come with tests: a migration test, a golden file, a round trip, and reading every older backup version
 - Shared code in `commonMain` doesn't use Android or iOS APIs
 - No log calls on anything the user wrote, and no user text in exception messages or `toString`
-- Times are shown in the time zone stored with the session, with kotlinx-datetime, never the device's current zone
+- Times are shown in the UTC offset stored with the session, with kotlinx-datetime, never the device's current zone
 - User-facing text is in string resources, not hard-coded
 - The quoted questions and prompts match the list in the approved bolt spec, word for word, and the credit to The School of Life is shown where the spec says
 - Test content is invented and reads as invented

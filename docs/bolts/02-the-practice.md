@@ -14,7 +14,7 @@ In `composeResources/values/practice.xml`, word for word as below. "Quoted" mean
 | `question_upset` | What am I presently upset about? |
 | `question_excited` | What am I presently excited about? |
 
-Hints for the fragments, shown one by one:
+Hints for the fragments, shown one by one. Each is a string array; the dots here only separate its items:
 
 | Key | Hints, quoted |
 |---|---|
@@ -41,11 +41,11 @@ Prompts for unpacking. The key is the prompt's ID, stored with every answer, so 
 | `excited_change` | If this thing could try to change my life, what changes might it advise? | S |
 | `excited_like_this` | If other parts of my life were more like this, what might they be like? | |
 
-The anxious prompts are shown under three headings: **Practical** (the first three) and **Emotional** (the next two), both quoted, and **The worst case** (the last two), which is ours.
+The anxious prompts are shown under three headings. `anxious_practical`, "Practical" (the first three), and `anxious_emotional`, "Emotional" (the next two), are quoted. `anxious_worst_case`, "The worst case" (the last two), is ours.
 
 ### The credit
 
-`credit` is plain text, at the foot of every export and, from bolt 7, on the about screen:
+`credit` is plain text, at the foot of every export and, from bolt 7, on the about screen. (The README has its own, longer credit already.)
 
 > Questions and prompts quoted, with small changes, from "Philosophical Meditation" by The School of Life, https://www.theschooloflife.com/thebookoflife/philosophical-meditation-2/
 
@@ -62,7 +62,9 @@ Written for this project, in the same file under their own comment.
 | `comes_to_anxious` | What it comes to: a few steps, or a fear that's now a known size. |
 | `comes_to_upset` | What it comes to: what actually hurt. |
 | `comes_to_excited` | What it comes to: something you'd like more of. |
-| `how_it_works` | Three paragraphs: "Three questions, in order: what you're anxious, upset and excited about." "For each one, first write down whatever comes up, in a word or two. Then pick one or two of those and work through a few prompts." "Expect it to be messy. You can skip prompts, stop whenever you like and finish later." |
+| `how_it_works_1` | Three questions, in order: what you're anxious, upset and excited about. |
+| `how_it_works_2` | For each one, first write down whatever comes up, in a word or two. Then pick one or two of those and work through a few prompts. |
+| `how_it_works_3` | Expect it to be messy. You can skip prompts, stop whenever you like and finish later. |
 
 ### The session
 
@@ -76,18 +78,21 @@ In `io.github.thyselfapp.session`, immutable types:
 
 **An offset, not a zone name.** It's all that's needed to show when a session started, and it can't go wrong later: a zone name may be missing on an older phone a backup is restored to, and a zone's rules can be corrected and move an old session to another day.
 
-No type's `toString` contains anything the user wrote: those that hold text override it.
+No type's `toString`, and no exception message, contains anything the user wrote.
+
+"Blank" means empty or only white space, everywhere in this spec. A fragment **has writing** if any of its answers or its `comesTo` isn't blank, whether or not it's chosen.
 
 ### What the modes allow
 
-Pure functions on `Session`, each returning a new one:
+Pure functions on `Session`, each returning a new one. **A call that isn't allowed returns the session unchanged**, and there's a question to ask first where a screen needs one (`canAddFragment`, `canChoose`). A session's mode never changes, and nothing changes a finished session.
 
-- **Adding a fragment:** trimmed, line breaks turned into spaces, blank ones ignored. Full mode takes any number. Short mode takes one per question.
-- **Choosing:** full mode allows up to two per question, short mode one in the whole session. In short mode, choosing another moves the choice. In full mode, a third is refused until one is put back.
-- **Un-choosing keeps what was written** on that fragment, so a change of mind loses nothing. It comes back when the fragment is chosen again. Exports leave it out.
-- **Removing a fragment** removes what was written on it. `hasWriting` says whether there is any, so bolt 4 can ask first.
-- **Answering:** stores the text exactly as typed. A blank answer is the same as none.
-- **Finishing:** allowed at any time. A session with no fragments is `isEmpty`, and bolt 4 discards it instead of finishing it.
+- **Adding a fragment:** trimmed, line breaks turned into spaces, blank ones not allowed. Full mode takes any number. Short mode takes one per question; a second isn't allowed, so it can't replace the first. Editing a fragment's text follows the same rules.
+- **Choosing:** full mode allows up to two per question, and a third isn't allowed until one is put back. Short mode allows one in the whole session, and choosing another moves the choice.
+- **Un-choosing keeps what was written** on that fragment, so a change of mind loses nothing. It comes back when the fragment is chosen again. Exports leave it out, so bolt 4 marks an unchosen fragment that has writing, and the user can see it's there.
+- **Removing a fragment** removes what was written on it. `hasWriting` lets bolt 4 ask first.
+- **Answering** takes a chosen fragment, a prompt and the text, and replaces any earlier answer to that prompt. The prompt must belong to the fragment's question and be shown in the session's mode. A prompt is one value holding its ID and its text, so they can't be paired wrongly. The text is stored exactly as typed; a blank one removes the answer.
+- **What it comes to** is set on a chosen fragment, and stored exactly as typed.
+- **Finishing:** allowed at any time, once. A session with no fragments is `isEmpty`, and bolt 4 discards it instead of finishing it.
 
 ### The export
 
@@ -100,27 +105,35 @@ Pure functions on `Session`, each returning a new one:
   - Full: "Three questions, from The School of Life's practice of philosophical meditation. For each, fragments are listed first, without explanation. Then one or two are unpacked with the prompts shown."
   - Short: "Three questions, from The School of Life's practice of philosophical meditation. For each, one fragment is noted, without explanation. Then one of the three is unpacked with the prompts shown."
 - `## 1. What am I presently anxious about?` and so on, all three always, with the text stored in the session.
-- `Fragments: one, two, three`, separated by semicolons instead when any fragment has a comma in it. `Nothing written.` when there are none.
-- For each chosen fragment with something written on it, `### Unpacked: the fragment`, then each answer under its prompt in bold, in the order of the table above, then `**What it comes to:** …`. An answer whose prompt ID isn't known goes after the known ones, with its stored text.
+- `Fragments: one, two, three`. If any fragment of that question has a comma in it, `Fragments:` and then one `- ` line for each. `Nothing written.` when there are none.
+- For each chosen fragment that has writing, `### Unpacked: the fragment`, then each answer under its prompt in bold, in the order of the table above, then `**What it comes to:** …`. A blank `comesTo` has no line. Prompts are printed with their stored text. An answer whose prompt ID isn't known goes after the known ones, in the order it was stored.
 - A rule and the credit.
 
-**A range** takes two dates and the sessions, and picks for itself: finished sessions whose `date` is in the range, oldest first. Title `# Philosophical meditation: 1 December 2026 to 8 December 2026` (one date when both are the same), `3 sessions.`, one paragraph explaining both modes, then each session with every heading one level down. The credit comes once, at the end.
+**A range** takes two dates and the sessions, and picks for itself: finished sessions whose `date` is in the range, both ends included, ordered by `date` and then `startedAt`. Title `# Philosophical meditation: 1 December 2026 to 8 December 2026` (one date when both are the same), then `3 sessions.`, `1 session.` or `No sessions.`, then one paragraph explaining both modes. Each session follows with every heading one level down and its `Full session, started 07:12.` line, but without its own paragraph. The credit comes once, at the end.
 
 - Range paragraph: "Each session asks three questions, from The School of Life's practice of philosophical meditation. Fragments are listed first, without explanation. Then one or two are unpacked with the prompts shown. A short session has one fragment for each question and unpacks one of the three."
 
-**What the user typed can't change the structure.** A line of theirs that Markdown would read as a heading, a rule or a code fence (it starts with `#`, or is made only of `-`, `=`, `*` or `_`, or starts with three backticks or tildes, after up to three spaces) gets a backslash in front of that first character. Nothing else is changed, so lists, emphasis and line breaks stay as typed.
+**What's stored can't change the structure.** Every stored string is made safe as it's printed, whether it was typed or came from a backup. `\r\n`, `\r`, U+0085, U+2028 and U+2029 count as line breaks.
+
+- **On one line** (fragments, question and prompt text): line breaks become spaces, and a run of `#` at the end gets a backslash in front, or a heading would swallow it. A fragment on a `- ` line also follows the next rule.
+- **Over several lines** (answers and what it comes to): blank lines at the start and end are dropped. A line gets a backslash in front of its first character that isn't a space or tab when it starts with one to six `#` and then a space, a tab or nothing; starts with three or more backticks or tildes; or is made only of `-`, `=`, `*` or `_`, with or without spaces between them.
+- **Everywhere:** a `<` followed by a letter, `/`, `!` or `?` gets a backslash, because HTML, a comment above all, could hide the rest of the document.
+
+Nothing else is changed, so lists, emphasis and line breaks stay as typed.
 
 ### Tests
 
-- The quoted text: a JVM test reads `practice.xml` and compares every string above with a copy in the test, and checks no other string claims to be quoted.
-- The modes: each rule above, including that un-choosing and choosing again gives the writing back.
-- The export: golden files in `shared/src/androidHostTest/resources/testdata/export/`, with invented content that reads as invented. Full, short, draft, nothing written, commas in fragments, lines that look like structure, an unknown prompt ID, a range, a range over a clock change, and a session started at 00:30 at UTC+13.
-- `toString` of every type, with a marker word in each text field, never contains it.
+- The quoted text: the file has three sections, each under a comment: quoted, credit, and ours. A JVM test reads `practice.xml` and checks that the quoted section holds exactly the keys above and the text of each, word for word.
+- The modes: each rule above and each call that isn't allowed, including that un-choosing and choosing again gives the writing back, and that a finished session never changes.
+- The export: golden files in `shared/src/androidHostTest/resources/testdata/export/`, with invented content that reads as invented. Full, short, draft, nothing written, commas in fragments, an unknown prompt ID, prompt text that differs from today's, a range with both modes and a draft left out, an empty range, and sessions at different offsets whose order by instant and by date differ.
+- The structure: text chosen to break it (every case in the rules above, in every field) is rendered, and the headings, the rules and the last line are exactly the expected ones.
+- The zone: a session started at 00:30 at UTC+13 exports the same with the test's default zone set to two others.
+- A marker word in every text field never shows up in `toString` or in the message of any exception these types throw.
 
 ## Protected changes this spec covers
 
 - **Quoted text and credit:** exactly the tables and the credit above, in `practice.xml`.
-- **Dependency:** `org.jetbrains.kotlinx:kotlinx-datetime` (Apache-2.0, Maven Central), as `api` of `shared`, for dates and offsets. `kotlin.time.Instant` and `kotlin.uuid.Uuid` come with Kotlin.
+- **Dependency:** `org.jetbrains.kotlinx:kotlinx-datetime` (Apache-2.0, Maven Central), as `api` of `shared`, for dates and offsets; 0.7 or later, which uses Kotlin's own `Instant`. `kotlin.time.Instant` and `kotlin.uuid.Uuid` come with Kotlin, opted into in the file that uses them if they're still marked experimental.
 
 Nothing here writes the user's words anywhere: the renderer returns a string, and bolt 5 decides where it goes.
 
