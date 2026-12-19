@@ -6,7 +6,7 @@ import kotlin.uuid.Uuid
 
 private val lineBreaks = Regex("\r\n|[\r\n\u0085\u2028\u2029]")
 
-private fun tidy(text: String) = text.replace(lineBreaks, " ").trim()
+internal fun tidy(text: String) = text.replace(lineBreaks, " ").trim()
 
 internal fun Session.fragment(id: String): Fragment? = notes.flatMap { it.fragments }.firstOrNull { it.id == id }
 

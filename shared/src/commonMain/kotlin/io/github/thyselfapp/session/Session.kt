@@ -23,7 +23,7 @@ data class Session(
         require(notes.map { it.question } == Question.entries) { "Not the three questions in order" }
         val fragments = notes.flatMap { it.fragments }
         require(fragments.distinctBy { it.id }.size == fragments.size) { "Two fragments with one ID" }
-        require(fragments.none { it.text.isBlank() }) { "A blank fragment" }
+        require(fragments.none { tidy(it.text).isEmpty() }) { "A blank fragment" }
         require(fragments.all { f -> f.answers.distinctBy { it.promptId }.size == f.answers.size }) {
             "Two answers to one prompt"
         }

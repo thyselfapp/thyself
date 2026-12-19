@@ -53,6 +53,7 @@ class SessionTest {
             good + QuestionNotes(Question.UPSET, marker, emptyList()),
             good.map { it.copy(fragments = listOf(f)) },
             listOf(good[0].copy(fragments = listOf(f.copy(text = " ")))) + good.drop(1),
+            listOf(good[0].copy(fragments = listOf(f.copy(text = "\u0085")))) + good.drop(1),
             listOf(good[0].copy(fragments = listOf(f.copy(answers = listOf(answer, answer))))) + good.drop(1),
         )
         for (notes in bad) {
