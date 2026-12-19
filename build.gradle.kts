@@ -1,5 +1,7 @@
 import com.android.build.api.artifact.SingleArtifact
 import com.android.build.api.variant.ApplicationAndroidComponentsExtension
+import java.io.ByteArrayOutputStream
+import javax.inject.Inject
 import javax.xml.parsers.DocumentBuilderFactory
 
 plugins {
@@ -85,6 +87,21 @@ val allowedPermissions =
         "io.github.thyselfapp.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION",
     )
 
+// Every place Android can back up from. The data extraction rules have to exclude each one, whole, from every
+// kind of transfer: a section that's missing, or a domain that isn't excluded, is copied in full.
+val backupDomains =
+    setOf(
+        "root",
+        "file",
+        "database",
+        "sharedpref",
+        "external",
+        "device_root",
+        "device_file",
+        "device_database",
+        "device_sharedpref",
+    )
+
 /** Fails if the merged manifest asks for a permission not in [allowed], or lets Android back the app up. */
 abstract class CheckMergedManifest : DefaultTask() {
     @get:InputFile
@@ -117,8 +134,12 @@ abstract class CheckMergedManifest : DefaultTask() {
             val value = application.getAttributeNS(android, attribute)
             if (value != "false") problems += "android:$attribute must be \"false\", but is \"$value\""
         }
+        // What the rules say is checked in the APK, by CheckApkBackupRules.
         if (application.getAttributeNS(android, "dataExtractionRules").isEmpty()) {
             problems += "android:dataExtractionRules is missing"
+        }
+        if (application.hasAttributeNS(android, "backupAgent")) {
+            problems += "android:backupAgent is set: its code could send data the rules exclude"
         }
 
         if (problems.isNotEmpty()) {
@@ -126,6 +147,104 @@ abstract class CheckMergedManifest : DefaultTask() {
                 "The merged manifest breaks the app's privacy rules:\n" +
                     problems.joinToString("\n") { "  $it" } +
                     "\nSee ${manifest.get().asFile}",
+            )
+        }
+    }
+}
+
+/**
+ * Fails if the data extraction rules in the APK let Android copy any of the app's data off the device. It reads
+ * the APK, not the source files, because a library, a build type, a qualified folder (xml-v31) or a resource
+ * alias can all replace the rules. Anything it can't read is a failure.
+ */
+abstract class CheckApkBackupRules
+@Inject
+constructor(private val exec: ExecOperations) : DefaultTask() {
+    @get:InputDirectory
+    @get:PathSensitive(PathSensitivity.NONE)
+    abstract val apkDirectory: DirectoryProperty
+
+    @get:InputFile
+    @get:PathSensitive(PathSensitivity.NONE)
+    abstract val aapt2: RegularFileProperty
+
+    @get:Input
+    abstract val domains: SetProperty<String>
+
+    private fun dump(vararg args: String): List<String> {
+        val output = ByteArrayOutputStream()
+        exec.exec {
+            commandLine(aapt2.get().asFile.path, "dump", *args)
+            standardOutput = output
+        }
+        return output.toString(Charsets.UTF_8).lines()
+    }
+
+    /** The problems with one rules file, from lines like `E: exclude (line=6)` and `A: domain="root" (Raw: …)`. */
+    private fun problems(lines: List<String>): List<String> {
+        val elements = lines.filter { it.trimStart().startsWith("E: ") }
+        val depths = elements.map { it.indexOf("E: ") }.distinct().sorted()
+        if (elements.firstOrNull()?.trim()?.startsWith("E: data-extraction-rules ") != true) {
+            return listOf("not a <data-extraction-rules> file")
+        }
+        val found = mutableListOf<String>()
+        val excluded = mutableListOf<Pair<String, MutableSet<String>>>()
+        lines.forEachIndexed { index, line ->
+            val tag = Regex("""^\s*E: (\S+)""").find(line)?.groupValues?.get(1) ?: return@forEachIndexed
+            val depth = line.indexOf("E: ")
+            val attributes = lines.drop(index + 1).takeWhile { it.trimStart().startsWith("A: ") }
+            when {
+                depth == depths.getOrNull(1) -> excluded += tag to mutableSetOf()
+
+                tag == "include" -> found += "<${excluded.last().first}> has an <include>"
+
+                tag == "exclude" && depth == depths.getOrNull(2) && attributes.size == 1 ->
+                    Regex("""A: domain="([a-z_]+)"""").find(attributes.single())?.let {
+                        excluded.last().second += it.groupValues[1]
+                    }
+            }
+        }
+        for (section in listOf("cloud-backup", "device-transfer") - excluded.map { it.first }.toSet()) {
+            found += "<$section> is missing, so everything is copied"
+        }
+        for ((section, names) in excluded) {
+            (domains.get() - names).sorted().mapTo(found) { "<$section> doesn't exclude all of \"$it\"" }
+        }
+        return found
+    }
+
+    private fun problems(apk: File): List<String> {
+        val id =
+            dump("xmltree", "--file", "AndroidManifest.xml", apk.path)
+                .firstNotNullOfOrNull { Regex(""":dataExtractionRules\(0x0101063e\)=@(0x[0-9a-f]+)""").find(it) }
+                ?.groupValues
+                ?.get(1)
+                ?: return listOf("android:dataExtractionRules doesn't name a resource")
+        // The resource, then one line for each configuration it has a value in.
+        val values =
+            dump("resources", apk.path)
+                .dropWhile { !it.trim().startsWith("resource $id ") }
+                .drop(1)
+                .takeWhile { it.trim().startsWith("(") }
+        if (values.isEmpty()) return listOf("the rules, resource $id, aren't in the APK")
+        return values.flatMap { value ->
+            val (configuration, path) =
+                Regex("""^\((.*?)\) \(file\) (\S+) type=XML$""").find(value.trim())?.destructured
+                    ?: return@flatMap listOf("the rules aren't a plain file: ${value.trim()}")
+            val where = if (configuration.isEmpty()) "" else " (in the $configuration version)"
+            problems(dump("xmltree", "--file", path, apk.path)).map { it + where }
+        }
+    }
+
+    @TaskAction
+    fun check() {
+        val apks = apkDirectory.get().asFile.listFiles { file -> file.extension == "apk" }.orEmpty()
+        if (apks.isEmpty()) throw GradleException("No APK in ${apkDirectory.get().asFile}")
+        val found = apks.flatMap { apk -> problems(apk).map { "$it, in ${apk.name}" } }
+        if (found.isNotEmpty()) {
+            throw GradleException(
+                "The data extraction rules let Android copy the app's data:\n" +
+                    found.joinToString("\n") { "  $it" },
             )
         }
     }
@@ -172,19 +291,35 @@ subprojects {
                 group = "verification"
                 description = "Fails if an APK's manifest has a permission that isn't allowed, or turns backup on."
             }
+        val checkBackupRules =
+            tasks.register("checkBackupRules") {
+                group = "verification"
+                description = "Fails if an APK's data extraction rules let Android copy the app's data."
+            }
         extensions.configure<ApplicationAndroidComponentsExtension> {
             onVariants { variant ->
+                val variantName = variant.name.replaceFirstChar { it.uppercase() }
                 val checkManifest =
-                    tasks.register<CheckMergedManifest>(
-                        "check${variant.name.replaceFirstChar { it.uppercase() }}MergedManifest",
-                    ) {
+                    tasks.register<CheckMergedManifest>("check${variantName}MergedManifest") {
                         manifest.set(variant.artifacts.get(SingleArtifact.MERGED_MANIFEST))
                         allowed.set(allowedPermissions)
                     }
                 checkMergedManifest.configure { dependsOn(checkManifest) }
+                val checkRules =
+                    tasks.register<CheckApkBackupRules>("check${variantName}BackupRules") {
+                        apkDirectory.set(variant.artifacts.get(SingleArtifact.APK))
+                        aapt2.set(sdkComponents.aapt2.flatMap { it.executable })
+                        domains.set(backupDomains)
+                    }
+                checkBackupRules.configure { dependsOn(checkRules) }
+                // Without check too: the manifest before anything is packaged, the rules once there's an APK.
+                val packaging = setOf("package$variantName", "package${variantName}Bundle")
+                tasks.matching { it.name in packaging }.configureEach { dependsOn(checkManifest) }
+                val finishing = setOf("assemble$variantName", "install$variantName", "package${variantName}Bundle")
+                tasks.matching { it.name in finishing }.configureEach { dependsOn(checkRules) }
             }
         }
-        tasks.matching { it.name == "check" }.configureEach { dependsOn(checkMergedManifest) }
+        tasks.matching { it.name == "check" }.configureEach { dependsOn(checkMergedManifest, checkBackupRules) }
     }
 
     apply(plugin = "dev.detekt")
