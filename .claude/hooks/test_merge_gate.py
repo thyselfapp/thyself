@@ -224,6 +224,7 @@ class RealCodeowners(unittest.TestCase):
             "shared/CLAUDE.md",
             "shared/.claude/settings.json",
             "release.p12",
+            "release.pfx",
             "LICENSE",
         ]:
             with self.subTest(path=path):
@@ -320,7 +321,7 @@ class Decisions(unittest.TestCase):
         for path in ("gradle/libs.versions.toml", "gradle/verification-metadata.xml",
                      "androidApp/src/main/AndroidManifest.xml", "shared/src/androidMain/AndroidManifest.xml",
                      "shared/src/commonMain/sqldelight/io/github/thyselfapp/Session.sq",
-                     "shared/src/commonMain/sqldelight/migrations/1.sqm"):
+                     "shared/src/commonMain/sqldelight/migrations/1.sqm", "data/src/main/db/Session.sq"):
             for action in ("merge", "approve"):
                 with self.subTest(path=path, action=action):
                     low = decide(action, pr(labels=["risk:low"], files=["docs/notes.md", path]), REAL)

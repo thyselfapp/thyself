@@ -30,7 +30,7 @@ RULESET_FILE = ".github/rulesets/main.json"
 # Not protected paths, but any change to them is a protected change under the policy, which is
 # never low: at best medium, when an approved spec covers it.
 SPEC_GATED = re.compile(r"^(?:gradle/libs\.versions\.toml|gradle/verification-metadata\.xml|(?:.*/)?AndroidManifest\.xml"
-                        r"|shared/src/(?:.*/)?sqldelight/.*)$")
+                        r"|.*\.sqm?|shared/src/(?:.*/)?sqldelight/.*)$")
 
 
 @dataclass
@@ -256,7 +256,7 @@ def gh(args, cwd, as_maintainer=False, stdin=None):
         env.pop("GH_CONFIG_DIR", None)
     else:
         if not env.get(BOT_GH_CONFIG):
-            sys.exit(f"Set {BOT_GH_CONFIG} to the gh config directory of the agent's account (CLAUDE.md, GitHub accounts).")
+            sys.exit(f"Set {BOT_GH_CONFIG} to the gh config directory of the agent's account.")
         env["GH_CONFIG_DIR"] = os.path.expanduser(env[BOT_GH_CONFIG])
     out = subprocess.run(["gh", *args], cwd=cwd, env=env, input=stdin, capture_output=True, text=True,
                          timeout=60, check=True)

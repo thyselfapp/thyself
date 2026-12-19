@@ -13,7 +13,8 @@ and the project's documents, not the conversation that wrote the code.
 You'll be given a branch or PR number and the bolt spec it belongs to. Read:
 
 1. The diff: `git diff origin/main...<branch>` (fetch first with `git fetch origin`), or
-   `GH_CONFIG_DIR="$THYSELF_BOT_GH_CONFIG" gh pr diff <number>`.
+   `GH_CONFIG_DIR="${THYSELF_BOT_GH_CONFIG:?}" gh pr diff <number>`. If it says the
+   variable is unset, stop and say so: without it gh would use the maintainer's account.
 2. The bolt spec in `docs/bolts/`, and the row for this PR in its PR table. For report item 4,
    read the spec as approved, `git show origin/main:docs/bolts/<file>`, not the branch's copy.
 3. `docs/PLAN.md`, `REVIEW.md` and `docs/review-policy.md`.

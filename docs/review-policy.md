@@ -29,7 +29,7 @@ Owned by the maintainer in `.github/CODEOWNERS`, so GitHub requires the maintain
 - `docs/bolts/**`: the specs. A spec is where the maintainer's decisions are written down, so changing one is changing a decision
 - Gradle scripts in either language (`*.gradle.kts`, `*.gradle`), `buildSrc/**`, `build-logic/**`, `gradle.properties` files, `gradle/wrapper/**`, `gradle/gradle-daemon-jvm.properties`, `gradlew`, `gradlew.bat`, `scripts/**`: plugins, repositories, the wrapper, and the scripts that generate dependency verification
 - `config/**`, `.editorconfig` files, `lint.xml`, lint and detekt baselines: lint and formatting rules
-- `LICENSE`, signing and release configuration (keystores, `keystore.properties`), `fastlane/**` changelogs, version bumps
+- `LICENSE`, signing and release configuration (keystores: `*.jks`, `*.keystore`, `*.p12`, `*.pfx`; `keystore.properties`), `fastlane/**` changelogs, version bumps
 
 **Keep protected paths out of feature PRs.** One protected file makes a whole PR high. When a feature needs a build script line or a CI change, that goes in its own small PR, so the maintainer reads a few lines and not the feature.
 

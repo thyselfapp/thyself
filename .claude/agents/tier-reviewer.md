@@ -20,7 +20,8 @@ errors. Don't lean either way: find out.
 You'll be given a PR number or a branch. Read:
 
 1. The diff: `git diff origin/main...<branch>` (fetch first with `git fetch origin`), or
-   `GH_CONFIG_DIR="$THYSELF_BOT_GH_CONFIG" gh pr diff <number>`.
+   `GH_CONFIG_DIR="${THYSELF_BOT_GH_CONFIG:?}" gh pr diff <number>`. If it says the
+   variable is unset, stop and say so: without it gh would use the maintainer's account.
 2. `docs/review-policy.md`: the tiers, protected paths, protected changes, and what an approved
    spec covers.
 3. `REVIEW.md`: what matters most in this app.
