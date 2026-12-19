@@ -75,7 +75,7 @@ In `io.github.thyselfapp.storage`: the only way in or out of the database. One c
 - `finishedBetween(from: LocalDate, to: LocalDate)`: whole sessions, for exporting a range. The dates are compared in Kotlin, with each session's own offset. Unreadable sessions are left out and their IDs returned alongside, so an export can say so.
 - Long documents are read in pieces of 256K characters, at most 1 MB each, in one transaction, because Android refuses a row over about 2 MB.
 
-**An unreadable session** doesn't hide the others. It's in `history()`, which reads only the columns, so it marks the ones with an impossible offset or an unknown mode and places them by their start in UTC. Writing that can't be read shows up when the session is opened or exported. Its row is never written to, and it can be deleted.
+**An unreadable session** doesn't hide the others. It's in `history()`, which reads only the columns, so it marks the ones with an impossible offset or an unknown mode and places them by their start in UTC. Writing that can't be read shows up when the session is opened or exported. Nothing writes to its row by itself, and it can be deleted. The one exception is a `save` from a screen that still has that session whole in memory, which puts the writing right.
 
 **Errors** are one type, `StorageException`, with a kind:
 
@@ -89,7 +89,7 @@ In `io.github.thyselfapp.storage`: the only way in or out of the database. One c
 | `GONE` | `save` to a row that's finished or not there |
 | `OTHER` | Anything else |
 
-After `DAMAGED` or `NEWER`, every call fails the same way until the app restarts. Updating the app fixes `NEWER`. For `DAMAGED`, `setAside()` renames the file and its journal, keeping every byte, and opens a new database. Only the user can choose that, on a screen in bolt 4 that says what it means; without it, they could never use the app again without clearing it. `history()` ends with the exception and can be collected again. The message never has user text in it, and the original isn't attached as the cause: SQLite's message can quote a value, and the JSON library's quotes its input.
+After `DAMAGED` or `NEWER`, every call fails the same way until the app restarts. Updating the app fixes `NEWER`. For `DAMAGED`, `setAside()` renames the file and its journal, keeping every byte, and opens a new database. Only the user can choose that, on a screen in bolt 4 that says what it means; without it, they could never use the app again without clearing it. `history()` ends with the exception, also when the file is set aside, and can be collected again. Nothing is ever renamed over an older set-aside copy. Running out of memory, and other failures of the app itself, aren't storage errors and pass through unchanged. The message never has user text in it, and the original isn't attached as the cause: SQLite's message can quote a value, and the JSON library's quotes its input.
 
 ### `DraftSaver`
 
