@@ -79,6 +79,16 @@ class ExportStructureTest {
     )
 
     @Test
+    fun aPromptTextWithNoWordsIsLeftOutAndItsAnswerKept() {
+        for (prompt in listOf("", " ", "*", "* *", "\t")) {
+            val answers = listOf(Answer("anxious_steps", prompt, "kept"))
+            val f = frag("a", "one", chosen = true, answers = answers, comesTo = "")
+            val out = renderSession(session("s", "2026-12-08T07:12:00Z", anxious = listOf(f)), text)
+            assertTrue("### Unpacked: one\n\nkept\n\n## 2." in out, out)
+        }
+    }
+
+    @Test
     fun oneFullSession() {
         val output = renderSession(nastySession(Mode.FULL, "f", "2026-12-08"), text)
         assertSafe(output, sessionHeadings("Tuesday 8 December 2026", "#"))

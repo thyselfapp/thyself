@@ -81,7 +81,10 @@ private fun unpacked(fragment: Fragment, text: ExportText, level: Int) = buildSt
     val answers = fragment.answers.filter { it.text.isNotBlank() }
         .sortedBy { known.indexOf(it.promptId).let { i -> if (i < 0) known.size else i } }
     for (answer in answers) {
-        append("**").append(safeLine(answer.promptText)).append("**\n")
+        // With nothing but marks or spaces inside, the bold marks would make a rule.
+        if (answer.promptText.any { it.isLetterOrDigit() }) {
+            append("**").append(safeLine(answer.promptText)).append("**\n")
+        }
         append(safeBlock(answer.text)).append("\n\n")
     }
     if (fragment.comesTo.isNotBlank()) {
