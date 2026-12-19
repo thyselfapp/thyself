@@ -10,7 +10,18 @@ Private by design: the app has no internet permission, no account, no analytics 
 
 Free and open source. Android first, built with Kotlin Multiplatform.
 
-Status: planning. Nothing to install yet. See [docs/PLAN.md](docs/PLAN.md).
+Status: early development. Nothing to install yet. See [docs/PLAN.md](docs/PLAN.md).
+
+## Building
+
+With JDK 21 and the Android SDK:
+
+```
+./gradlew check assembleDebug
+```
+
+The APK is in `androidApp/build/outputs/apk/debug/`. [CONTRIBUTING.md](CONTRIBUTING.md) has the
+details and the rules for changes.
 
 ## Licence
 
