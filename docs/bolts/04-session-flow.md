@@ -34,7 +34,7 @@ A session is a row of steps, one on screen at a time, with **Back** and **Next**
 - The question, the help line (`fragments_help`; for upset, `fragments_help_upset` until there's a fragment), all the hints on one quiet line, a one-line field labelled `fragment_field`, and the fragments as chips in the order they were added.
 - The keyboard's action key and an **Add** button both add what's typed and clear the field. A blank field does nothing. In full mode the keyboard stays open for the next one. In short mode the field goes once the question has its fragment, and the keyboard closes.
 - **Tapping a chip edits it in the same field,** with **Save**, **Remove** and **Cancel** in place of Add, also in short mode. Cancel leaves the fragment as it was. Removing one that has writing asks first.
-- **Nothing typed is dropped.** The field is settled on Next, Back, Finish, tapping a chip, leaving for the start screen, and when the app goes to the background. Settling means one thing: while a fragment is being edited, the text is saved to that fragment; otherwise it's added as a new one; a blank does neither. It comes before anything else the tap does, so a session with one word still in the field isn't empty. Text the keyboard is still composing counts. Turning the phone doesn't count as going to the background, and leaves the field as it is.
+- **Nothing typed is dropped.** The field is settled on Next, Back, Finish, Start a new file, tapping a chip, leaving for the start screen, and when the app goes to the background. Settling means one thing: while a fragment is being edited, the text is saved to that fragment; otherwise it's added as a new one; a blank does neither. It comes before anything else the tap does, so a session with one word still in the field isn't empty, and nothing is left to settle while a question is open. Text the keyboard is still composing counts. Turning the phone doesn't count as going to the background, and leaves the field as it is.
 
 ### The unpacking step
 
@@ -49,7 +49,7 @@ A session is a row of steps, one on screen at a time, with **Back** and **Next**
 
 - **`SessionFlow` holds at most one session, and that one counts, not the file.** Going back to the start screen keeps holding it, with its `DraftSaver`, saved or not. Only with nothing held is `draft()` read: as the app starts, and after a file couldn't be opened. So the screen never shows an older version, and a session that couldn't be saved can't be replaced by a new one.
 - **The start screen** waits until that's known before it offers anything. With nothing held: a full and a short session, with how long each takes. With a session held, only to continue it, with the day it was started, or to delete it, which asks first and calls `DraftSaver.discard`. Starting another means finishing or deleting that one, because there's only ever one.
-- **An empty session is never kept.** Leaving one for the start screen deletes it without asking, and so does finding one when it's read from the file. It's let go of only once it's deleted. If that fails, nothing is said: it's still held, so Continue and Delete it (here without asking) are offered, and it's tried again the next time the app starts. So a tap on the wrong mode costs nothing.
+- **An empty session is never kept.** Leaving one for the start screen deletes it without asking, and so does finding one when it's read from the file. It's let go of only once it's deleted. If that fails, there's no message of its own: it's still held, so Continue and Delete it (here without asking) are offered, and it's tried again the next time the app starts. So a tap on the wrong mode costs nothing.
 - **How it works:** the three `how_it_works` lines are under the choice of mode, each time. They're short and in nobody's way, so there's nothing to skip or remember (the plan had them once and skippable, and is changed to match). Bolt 7 puts them on the about screen too.
 - **Finish** asks first, because a finished session can't be changed. (If bolt 5 allows editing, it changes this text.) It goes back to the start screen only once `DraftSaver.finish` has worked, with `finished`. An empty session is deleted instead, without asking and without that message.
 - **One thing at a time.** While a question is open, or a start, finish, delete or new file is under way, the fields are read only, though their text can still be selected and copied, the buttons and Back do nothing, and going to the background settles nothing. So no writing can arrive too late to be saved. A tap carries the action, the step and the session its button was drawn for, and does nothing if any of them has changed, so a second quick tap never reaches the next one.
@@ -64,22 +64,23 @@ Nothing a user wrote is let go of because of an error. **One message is shown at
 | The file is `DAMAGED`, with a session held that isn't empty | `damaged_open` | **Start a new file** instead, which asks `damaged_ask_open` |
 | The file is `DAMAGED`, otherwise | `damaged` | **Start a new file** instead, which asks `damaged_ask` |
 | The file is `NEWER` | `newer` | Nothing to tap |
-| The session isn't in the file | `not_saved`, or `not_saved_full` after `FULL` | Puts it back |
+| The session isn't in the file, and isn't empty | `not_saved`, or `not_saved_full` after `FULL` | Puts it back |
 | The last finish failed, and nothing was changed or left since | `cannot_finish` | Finishes |
 | The last delete failed, and nothing else was done since | `cannot_delete` | Deletes |
-| The last save failed, and none has worked since | `not_saved`, or `not_saved_full` after `FULL` | `DraftSaver.retry` |
+| The last save failed, none has worked since, and the session isn't empty | `not_saved`, or `not_saved_full` after `FULL` | `DraftSaver.retry` |
 | The last start failed, and nothing else was done since | `cannot_start` | Starts |
 | The draft in the file is `Unreadable` | `draft_unreadable` | **Delete it** instead, which asks first |
 | The file couldn't be opened | `cannot_open` | Opens |
+| The last thing done was finishing a session | `finished` | Nothing to tap |
 
-`DraftSaver` says `Failed` after a finish or a delete that failed too. When such a message goes without the action having worked, `SessionFlow` calls `retry()`, so that from then on the status is about saving only.
+`DraftSaver` says `Failed` after a finish or a delete that failed too. So `SessionFlow` calls `retry()` at once, before it says anything, and shows no save message while either is under way. From then on the status is about saving only, and `not_saved` never shows for writing that is saved.
 
-**Putting a session back** is one action, for every way a session can be held and not be in the file: a save or a finish that failed with `GONE`, and a new file. It calls `SessionStore.start` with the session as it is on screen, still unfinished, and makes a new `DraftSaver`. The old one must no longer be `Saving`, and is never called again, so it can't write an older version later. The user goes on where they were, and finishes again if that's what failed.
+**Putting a session back** is one action, for every way a session can be held and not be in the file: a save or a finish that failed with `GONE`, and a new file. It calls `SessionStore.start` with the session as it is on screen, still unfinished, and makes a new `DraftSaver`. The old one must no longer be `Saving`, and once the session is back it's never called again, so it can't write an older version later. The user goes on where they were, and finishes again if that's what failed.
 
 **A new file,** in this order:
 
 1. Everything is held, as above, until the old `DraftSaver` is no longer `Saving`.
-2. `SessionStore.setAside()`. If it fails, nothing has changed and it can be chosen again.
+2. `SessionStore.setAside()`. If it fails, nothing has changed: the message is still there and it can be chosen again.
 3. The session, unless it's empty, is put back. If that fails, only this is tried again, because the new file is already there.
 
 If the phone kills the app between 2 and 3, what was only on screen is lost. Nothing can prevent that, and it takes a moment.
