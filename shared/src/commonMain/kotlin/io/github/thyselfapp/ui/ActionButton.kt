@@ -24,12 +24,13 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 
 private val ButtonShape = RoundedCornerShape(24.dp)
+private val QUIET_RING_OUTSET = 10.dp
 private const val PRESSED_ALPHA = 0.14f
 
 /**
  * A button. At least 48 dp high and wide. [label] is what a screen reader says when [text] isn't
  * enough ("Remove this word", not "Remove"). A quiet button's text lines up with the edge of what's
- * above it unless it is [centred].
+ * above it unless it is [centred]. A disabled button is for the page's own background.
  */
 @Suppress("LongParameterList") // Texts and state come in as parameters.
 @Composable
@@ -47,24 +48,38 @@ fun ActionButton(
     val pressed by interaction.collectIsPressedAsState()
     val focused by interaction.collectIsFocusedAsState()
     val filled = style == ActionStyle.Filled
-    val textColor =
-        when {
-            !enabled -> colors.disabledInk
-            filled -> colors.onAccent
-            else -> colors.accent
-        }
+    val look = buttonLook(filled, enabled)
+    val fill = look.fill
+    val outline = look.outline
     val shaded = if (pressed) colors.ink.copy(alpha = PRESSED_ALPHA) else Color.Transparent
     Box(
         modifier =
         modifier
             .touchTarget()
+            .then(
+                if (focused) {
+                    Modifier.focusRing(
+                        ButtonShape,
+                        colors[look.ring],
+                        if (filled ||
+                            centred
+                        ) {
+                            0.dp
+                        } else {
+                            QUIET_RING_OUTSET
+                        },
+                    )
+                } else {
+                    Modifier
+                },
+            )
             .clip(ButtonShape)
-            .then(if (filled && enabled) Modifier.background(colors.accent) else Modifier)
-            .then(if (filled && !enabled) Modifier.outline(ButtonShape, colors.disabledEdge, 1.5.dp) else Modifier)
+            .then(if (fill != null) Modifier.background(colors[fill]) else Modifier)
+            .then(if (outline != null) Modifier.outline(ButtonShape, colors[outline], 1.5.dp) else Modifier)
             .drawWithContent {
                 drawContent()
                 drawRect(shaded)
-            }.then(if (focused) Modifier.outline(ButtonShape, colors.ink, 2.dp) else Modifier)
+            }.focusAllowed()
             .clickable(
                 interactionSource = interaction,
                 indication = null,
@@ -75,6 +90,6 @@ fun ActionButton(
             .padding(horizontal = if (filled) 20.dp else 0.dp, vertical = 10.dp),
         contentAlignment = if (filled || centred) Alignment.Center else Alignment.CenterStart,
     ) {
-        BasicText(text, style = Thyself.type.label.copy(color = textColor, textAlign = TextAlign.Center))
+        BasicText(text, style = Thyself.type.label.copy(color = colors[look.text], textAlign = TextAlign.Center))
     }
 }

@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.widthIn
@@ -29,20 +28,12 @@ private val PagePadding = 20.dp
 @Composable
 fun ScreenColumn(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
     val scroll = remember { ScrollState(0) }
+    val page = Modifier.widthIn(max = MaxWidth).fillMaxWidth().padding(PagePadding)
+    // safeDrawing already holds the keyboard's height, so the padding for it is not added again.
     Column(
-        modifier =
-        modifier
-            .fillMaxSize()
-            .windowInsetsPadding(WindowInsets.safeDrawing)
-            .imePadding()
-            .verticalScroll(scroll),
+        modifier = modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).verticalScroll(scroll),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Column(
-            modifier = Modifier.widthIn(
-                max = MaxWidth,
-            ).fillMaxWidth().padding(horizontal = PagePadding, vertical = PagePadding),
-            content = content,
-        )
+        Column(modifier = page, content = content)
     }
 }

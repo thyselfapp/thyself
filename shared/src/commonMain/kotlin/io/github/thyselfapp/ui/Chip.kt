@@ -62,17 +62,32 @@ fun Chip(
     stateText: String? = null,
     label: String? = null,
 ) {
+    val colors = Thyself.colors
     val interaction = remember { MutableInteractionSource() }
     val focused by interaction.collectIsFocusedAsState()
-    val showChosen = chosen && kind != ChipKind.Action
-    val look = chipLook(Thyself.colors, enabled, showChosen)
+    val look = chipLook(enabled, chosen && kind != ChipKind.Action)
+    val fill = look.fill
+    val tick = look.tick
+    // Keyboard focus draws the edge in the ring's colour and a little thicker.
+    val edge = if (focused) colors[look.ring] else colors[look.edge]
     Row(
         modifier =
         modifier
             .touchTarget()
             .clip(ChipShape)
-            .then(if (showChosen) Modifier.background(Thyself.colors.chipFill) else Modifier)
-            .outline(ChipShape, look.edge, if (showChosen || focused) 2.dp else 1.5.dp)
+            .then(if (fill != null) Modifier.background(colors[fill]) else Modifier)
+            .outline(
+                ChipShape,
+                edge,
+                if (focused) {
+                    2.5.dp
+                } else if (fill != null) {
+                    2.dp
+                } else {
+                    1.5.dp
+                },
+            )
+            .focusAllowed()
             .chipPress(kind, chosen, interaction, enabled, onClick)
             .semantics {
                 if (label != null) contentDescription = label
@@ -80,29 +95,21 @@ fun Chip(
             }.padding(horizontal = 16.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (showChosen) {
-            Tick(look.tick)
+        if (tick != null) {
+            Tick(colors[tick])
             Spacer(Modifier.width(8.dp))
         }
         Column {
-            BasicText(text, style = Thyself.type.body.copy(color = look.ink))
+            BasicText(text, style = Thyself.type.body.copy(color = colors[look.ink]))
             if (mark != null) {
                 BasicText(
                     mark,
-                    style = Thyself.type.small.copy(color = look.markInk),
+                    style = Thyself.type.small.copy(color = colors[look.markInk]),
                     modifier = Modifier.padding(top = 2.dp),
                 )
             }
         }
     }
-}
-
-private class ChipLook(val edge: Color, val ink: Color, val markInk: Color, val tick: Color)
-
-private fun chipLook(colors: ThyselfColors, enabled: Boolean, chosen: Boolean): ChipLook = when {
-    !enabled -> ChipLook(colors.disabledEdge, colors.disabledInk, colors.disabledInk, colors.disabledInk)
-    chosen -> ChipLook(colors.accent, colors.onChipFill, colors.onChipFill, colors.accent)
-    else -> ChipLook(colors.edge, colors.ink, colors.quiet, colors.accent)
 }
 
 private fun Modifier.chipPress(

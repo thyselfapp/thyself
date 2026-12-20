@@ -18,7 +18,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.unit.dp
 
-private val SegmentShape = RoundedCornerShape(3.dp)
+private val SegmentShape = RoundedCornerShape(4.dp)
 
 /**
  * Which of [total] parts this is: the first [part] of them are filled in, and [label] ("Question 2 of
@@ -41,11 +41,23 @@ fun PartBar(part: Int, total: Int, label: String, modifier: Modifier = Modifier)
     ) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             repeat(total) { index ->
+                val look = segmentLook(index < part)
+                val fill = look.fill
+                val outline = look.outline
                 Box(
                     Modifier
                         .weight(1f)
-                        .height(6.dp)
-                        .background(if (index < part) colors.accent else colors.edge, SegmentShape),
+                        .height(8.dp)
+                        .then(if (fill != null) Modifier.background(colors[fill], SegmentShape) else Modifier)
+                        .then(
+                            if (outline !=
+                                null
+                            ) {
+                                Modifier.outline(SegmentShape, colors[outline], 1.5.dp)
+                            } else {
+                                Modifier
+                            },
+                        ),
                 )
             }
         }

@@ -34,5 +34,9 @@ val colorPairs: List<ColorPair> =
         ColorPair(Shade.Accent, Shade.Background, Need.Edge, "edge of a chosen chip, focus, the bar's filled part"),
         ColorPair(Shade.Accent, Shade.ChipFill, Need.Edge, "edge and tick of a chosen chip"),
         ColorPair(Shade.Edge, Shade.Surface, Need.Edge, "edge of a question"),
+        ColorPair(Shade.Ink, Shade.Background, Need.Edge, "focus ring of a button, edge of a focused chip"),
+        ColorPair(Shade.Ink, Shade.Message, Need.Edge, "focus ring of a button in a message"),
+        ColorPair(Shade.Ink, Shade.Surface, Need.Edge, "focus ring of a button in a question"),
+        ColorPair(Shade.Ink, Shade.ChipFill, Need.Edge, "edge of a focused, chosen chip"),
         ColorPair(Shade.DisabledEdge, Shade.Background, Need.Edge, "edge of a disabled button, chip or field"),
     )

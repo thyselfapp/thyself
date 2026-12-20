@@ -65,7 +65,7 @@ fun AskBox(
     }
     Box(modifier.fillMaxSize()) {
         val behind = if (open) Modifier.focusProperties { canFocus = false }.clearAndSetSemantics {} else Modifier
-        Box(behind) { content() }
+        BlockFocus(open) { Box(behind) { content() } }
         if (open) {
             Overlay(question, detail, yesText, noText, onYes, onNo)
         }

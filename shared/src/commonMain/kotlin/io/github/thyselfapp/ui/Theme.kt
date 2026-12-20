@@ -155,7 +155,7 @@ object Thyself {
         get() = LocalType.current
 }
 
-private const val SELECTION_ALPHA = 0.35f
+internal const val SELECTION_ALPHA = 0.35f
 
 /** Colours that follow the phone's dark setting, and a page that fills the window behind the bars. */
 @Composable

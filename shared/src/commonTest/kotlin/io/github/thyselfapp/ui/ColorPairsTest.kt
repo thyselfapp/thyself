@@ -4,6 +4,7 @@ import androidx.compose.ui.graphics.Color
 import kotlin.math.pow
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /** Checks the colours the way WCAG 2.x does, from the colours themselves. */
@@ -56,4 +57,78 @@ class ColorPairsTest {
         assertEquals(21.0, ratio(Color.Black, Color.White), 1e-9)
         assertEquals(1.0, ratio(Color.White, Color.White), 1e-9)
     }
+
+    /** A pair is covered when one with the same colours needs at least as much. */
+    private fun covered(front: Shade, back: Shade, need: Need) =
+        colorPairs.any { it.front == front && it.back == back && it.need.ratio >= need.ratio }
+
+    private fun assertCovered(what: String, front: Shade, back: Shade, need: Need) =
+        assertTrue(covered(front, back, need), "$what: $front on $back isn't a pair that needs ${need.ratio}")
+
+    @Test
+    fun everyColourAChipIsDrawnInIsInAPair() {
+        for (enabled in listOf(true, false)) {
+            for (chosen in listOf(true, false)) {
+                val look = chipLook(enabled, chosen)
+                val back = look.fill ?: Shade.Background
+                val what = "chip enabled=$enabled chosen=$chosen"
+                assertCovered("$what text", look.ink, back, Need.Text)
+                assertCovered("$what mark", look.markInk, back, Need.Text)
+                assertCovered("$what edge", look.edge, back, Need.Edge)
+                assertCovered("$what ring", look.ring, back, Need.Edge)
+                look.tick?.let { assertCovered("$what tick", it, back, Need.Edge) }
+            }
+        }
+    }
+
+    @Test
+    fun aDisabledChipHasNoFillAndAChosenOneKeepsItsTick() {
+        assertNull(chipLook(enabled = false, chosen = true).fill)
+        assertNull(chipLook(enabled = false, chosen = false).fill)
+        assertTrue(chipLook(enabled = false, chosen = true).tick != null)
+        assertTrue(chipLook(enabled = true, chosen = true).fill != null)
+    }
+
+    @Test
+    fun everyColourAButtonIsDrawnInIsInAPair() {
+        for (back in listOf(Shade.Background, Shade.Message, Shade.Surface)) {
+            val quiet = buttonLook(filled = false, enabled = true)
+            assertCovered("quiet button text", quiet.text, back, Need.Text)
+            assertCovered("quiet button ring", quiet.ring, back, Need.Edge)
+            assertCovered("filled button ring", buttonLook(filled = true, enabled = true).ring, back, Need.Edge)
+        }
+        val filled = buttonLook(filled = true, enabled = true)
+        assertCovered("filled button text", filled.text, checkNotNull(filled.fill), Need.Text)
+        // A disabled button sits on the page.
+        for (filledToo in listOf(true, false)) {
+            val off = buttonLook(filledToo, enabled = false)
+            assertCovered("disabled button text", off.text, Shade.Background, Need.Text)
+            off.outline?.let { assertCovered("disabled button outline", it, Shade.Background, Need.Edge) }
+        }
+    }
+
+    @Test
+    fun theBarsPartsDifferByMoreThanColour() {
+        val done = segmentLook(filled = true)
+        val todo = segmentLook(filled = false)
+        assertTrue(done.fill != null && todo.fill == null, "Only a part that's done has a fill")
+        assertEquals(Shade.Edge, todo.outline)
+        assertCovered("part done", checkNotNull(done.fill), Shade.Background, Need.Edge)
+        assertCovered("part to do", checkNotNull(todo.outline), Shade.Background, Need.Edge)
+    }
+
+    @Test
+    fun selectedTextCanStillBeRead() {
+        for ((name, colors) in sets) {
+            val behind = blend(colors.accent, colors.background, SELECTION_ALPHA)
+            val r = ratio(colors.ink, behind)
+            assertTrue(r >= Need.Text.ratio, "$name: ink on the selection is $r")
+        }
+    }
+
+    private fun blend(top: Color, under: Color, alpha: Float) = Color(
+        red = top.red * alpha + under.red * (1 - alpha),
+        green = top.green * alpha + under.green * (1 - alpha),
+        blue = top.blue * alpha + under.blue * (1 - alpha),
+    )
 }

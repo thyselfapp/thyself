@@ -13,22 +13,26 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
-import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.delay
 
 private val FieldShape = RoundedCornerShape(12.dp)
 private const val WRITING_LINES = 5
+
+/** How long the caller has to answer a change before the field takes it as refused. */
+private const val ANSWER_WAIT_MS = 500L
 
 /**
  * One line of writing, with the keyboard's action key doing [onAction]. The text is [value]; the
@@ -104,21 +108,33 @@ private fun TextEntry(
     val interaction = remember { MutableInteractionSource() }
     val focused by interaction.collectIsFocusedAsState()
 
-    // The field's own value is what holds the cursor and the composing text. It is kept only while this
-    // is on screen, never in Android's saved state. When the caller's text differs from it, the caller wins
-    // and the cursor goes to the end; when it's the same, nothing is touched.
-    var own by remember { mutableStateOf(TextFieldValue(value)) }
-    val shown = if (own.text == value) own else TextFieldValue(value, TextRange(value.length))
+    // See FieldSync: the keyboard's value is kept here, in memory only and never in Android's saved
+    // state, and the caller's text replaces it only when the caller really changed it.
+    val sync = remember { FieldSync(value) }
+    var version by remember { mutableIntStateOf(0) }
+    val latest by rememberUpdatedState(value)
+    // The version is read so that a change made in the keyboard's callback draws again.
+    val shown = remember(version, value) { sync.show(value) }
+    // A report the caller refused never comes back. A moment after the last keystroke, stop waiting for it.
+    LaunchedEffect(version) {
+        if (sync.waiting) {
+            val edits = sync.edits
+            delay(ANSWER_WAIT_MS)
+            sync.giveUp(latest, edits)
+            version++
+        }
+    }
 
     Column(modifier) {
         BasicText(label, style = type.small.copy(color = colors.quiet), modifier = Modifier.padding(bottom = 6.dp))
         BasicTextField(
             value = shown,
             onValueChange = {
-                own = it
-                if (it.text != value) onValueChange(it.text)
+                val report = sync.edit(it)
+                version++
+                if (report != null) onValueChange(report)
             },
-            modifier = Modifier.fillMaxWidth().semantics { contentDescription = label },
+            modifier = Modifier.fillMaxWidth().focusAllowed().semantics { contentDescription = label },
             readOnly = readOnly,
             textStyle = type.body.copy(color = colors.ink),
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = imeAction),
@@ -130,15 +146,15 @@ private fun TextEntry(
             decorationBox = { inner ->
                 val edge =
                     when {
-                        readOnly -> colors.disabledEdge
                         focused -> colors.accent
+                        readOnly -> colors.disabledEdge
                         else -> colors.edge
                     }
                 Box(
                     Modifier
                         .fillMaxWidth()
                         .heightIn(min = TouchSize)
-                        .outline(FieldShape, edge, if (focused && !readOnly) 2.dp else 1.5.dp)
+                        .outline(FieldShape, edge, if (focused) 2.5.dp else 1.5.dp)
                         .padding(horizontal = 14.dp, vertical = 12.dp),
                 ) { inner() }
             },

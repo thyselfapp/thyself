@@ -2,6 +2,7 @@ package io.github.thyselfapp.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -28,20 +29,15 @@ fun MessageLine(
     actionLabel: String? = null,
 ) {
     val colors = Thyself.colors
-    Column(
-        modifier.fillMaxWidth().background(colors.message, MessageShape).padding(
+    val padding =
+        PaddingValues(
             start = 16.dp,
             end = 16.dp,
             top = 12.dp,
-            bottom = if (actionText ==
-                null
-            ) {
-                12.dp
-            } else {
-                0.dp
-            },
-        ),
-    ) {
+            // A button brings its own space below.
+            bottom = if (actionText == null) 12.dp else 0.dp,
+        )
+    Column(modifier.fillMaxWidth().background(colors.message, MessageShape).padding(padding)) {
         BasicText(
             text,
             style = Thyself.type.body.copy(color = colors.ink),

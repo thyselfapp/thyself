@@ -26,3 +26,18 @@ internal fun Modifier.outline(shape: Shape, color: Color, width: Dp): Modifier =
         drawOutline(shape.createOutline(size, layoutDirection, this), color, style = Stroke(line))
     }
 }
+
+/**
+ * The ring that shows keyboard focus, drawn just outside [shape] so that it shows against the fill too.
+ * [sideOutset] widens it left and right, for text that starts at the very edge of what's tapped.
+ */
+internal fun Modifier.focusRing(shape: Shape, color: Color, sideOutset: Dp = 0.dp): Modifier = drawBehind {
+    val out = (RingGap + RingWidth / 2f).toPx()
+    val side = out + sideOutset.toPx()
+    inset(left = -side, top = -out, right = -side, bottom = -out) {
+        drawOutline(shape.createOutline(size, layoutDirection, this), color, style = Stroke(RingWidth.toPx()))
+    }
+}
+
+private val RingGap = 1.dp
+private val RingWidth = 2.5.dp
