@@ -20,8 +20,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.TextFieldValue
@@ -111,6 +109,9 @@ private fun TextEntry(
     // back with the same text later, and the same refused key typed twice wouldn't be drawn again.
     SideEffect { own = shown }
 
+    // The label is the text just above the field, which a screen reader reads first. It isn't a content description
+    // on the field: that sits on a node of its own beside the field, and Android advises against one on an editable
+    // field, where it can stand in for what was typed.
     Column(modifier) {
         BasicText(label, style = type.small.copy(color = colors.quiet), modifier = Modifier.padding(bottom = 6.dp))
         BasicTextField(
@@ -119,7 +120,7 @@ private fun TextEntry(
                 own = it
                 if (it.text != value()) onValueChange(it.text)
             },
-            modifier = Modifier.fillMaxWidth().focusAllowed().semantics { contentDescription = label },
+            modifier = Modifier.fillMaxWidth().focusAllowed(),
             readOnly = readOnly,
             textStyle = type.body.copy(color = colors.ink),
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = imeAction),
