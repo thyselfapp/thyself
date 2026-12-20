@@ -34,7 +34,7 @@ A session is a row of steps, one on screen at a time, with **Back** and **Next**
 - The question, the help line (`fragments_help`; for upset, `fragments_help_upset` until there's a fragment), all the hints on one quiet line, a one-line field labelled `fragment_field`, and the fragments as chips in the order they were added.
 - The keyboard's action key and an **Add** button both add what's typed and clear the field. A blank field does nothing. In full mode the keyboard stays open for the next one. In short mode the field goes once the question has its fragment, and the keyboard closes.
 - **Tapping a chip edits it in the same field,** with **Save**, **Remove** and **Cancel** in place of Add, also in short mode. Cancel leaves the fragment as it was. Removing one that has writing asks first.
-- **Nothing typed is dropped.** The field is settled on Next, Back, Finish, Start a new file, tapping a chip, leaving for the start screen, and when the app goes to the background. Settling means one thing: while a fragment is being edited, the text is saved to that fragment; otherwise it's added as a new one; a blank does neither. It comes before anything else the tap does, so a session with one word still in the field isn't empty, and nothing is left to settle while a question is open. Text the keyboard is still composing counts. Turning the phone doesn't count as going to the background, and leaves the field as it is.
+- **Nothing typed is dropped.** The field is settled on Next, Back, Finish, Start a new file, tapping a chip, leaving for the start screen, and when the app goes to the background. Settling means one thing: while a fragment is being edited, the text is saved to that fragment; otherwise it's added as a new one; a blank does neither. It comes before anything else the tap does, so a session with one word still in the field isn't empty, and a question is asked only once the field is settled. Remove is the exception: its question leaves the edit in the field, in case the answer is no. Text the keyboard is still composing counts. Turning the phone doesn't count as going to the background, and leaves the field as it is.
 
 ### The unpacking step
 
@@ -73,7 +73,7 @@ Nothing a user wrote is let go of because of an error. **One message is shown at
 | The file couldn't be opened | `cannot_open` | Opens |
 | The last thing done was finishing a session | `finished` | Nothing to tap |
 
-`DraftSaver` says `Failed` after a finish or a delete that failed too. So `SessionFlow` calls `retry()` at once, before it says anything, and shows no save message while either is under way. From then on the status is about saving only, and `not_saved` never shows for writing that is saved.
+`DraftSaver` says `Failed` after a finish or a delete that failed too. So `SessionFlow` calls `retry()` at once, before it says anything, and shows no save message while anything is under way. From then on the status is about saving only, and `not_saved` never shows for writing that is saved.
 
 **Putting a session back** is one action, for every way a session can be held and not be in the file: a save or a finish that failed with `GONE`, and a new file. It calls `SessionStore.start` with the session as it is on screen, still unfinished, and makes a new `DraftSaver`. The old one must no longer be `Saving`, and once the session is back it's never called again, so it can't write an older version later. The user goes on where they were, and finishes again if that's what failed.
 
