@@ -130,6 +130,26 @@ class UnreadableTest : StoreTest() {
     }
 
     @Test
+    fun anUnreadableHeaderIsReportedOnlyForTheDatesItIsListedOn() {
+        val id = finishedWith("odd")
+        sql("UPDATE session SET mode = 'tiny' WHERE id = ?", id)
+        val day = LocalDate(2026, 12, 8)
+        assertEquals(
+            emptyList(),
+            run {
+                store().finishedBetween(LocalDate(2026, 12, 9), LocalDate(2026, 12, 9))
+            }.unreadable,
+        )
+        assertEquals(
+            emptyList(),
+            run {
+                store().finishedBetween(LocalDate(2026, 12, 1), LocalDate(2026, 12, 7))
+            }.unreadable,
+        )
+        assertEquals(listOf(id), run { store().finishedBetween(day, day) }.unreadable)
+    }
+
+    @Test
     fun anUnreadableDraftIsReportedByIdBlocksANewOneAndCanBeDeleted() {
         val s = newSession(Mode.SHORT)
         run { store().start(s) }

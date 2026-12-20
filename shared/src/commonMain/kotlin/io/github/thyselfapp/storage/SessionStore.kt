@@ -199,14 +199,17 @@ class SessionStore internal constructor(source: DatabaseSource, io: CoroutineDis
         emitAll(q.finishedHeaders(::entry).asFlow().mapToList(dispatcher).map { it.sortedForHistory() })
     }.catch { e -> if (connection.reopened.value == reopened) throw e }
 
-    /** Sessions that started on those dates, by their own offsets. A row with no date it can have is unreadable. */
+    /**
+     * Sessions that started on those dates, by their own offsets. One that can't be read is reported only if the
+     * history lists it on those dates (by its start in UTC), so that a count from the list matches.
+     */
     suspend fun finishedBetween(from: LocalDate, to: LocalDate): Export = inTransaction {
         val sessions = mutableListOf<Session>()
         val unreadable = mutableListOf<String>()
-        for (entry in finishedHeaders(::entry).executeAsList().sortedForHistory()) {
+        for (entry in finishedHeaders(::entry).executeAsList().sortedForHistory().filter { it.date in from..to }) {
             if (entry is HistoryEntry.Unreadable) {
                 unreadable += entry.id
-            } else if (entry.date in from..to) {
+            } else {
                 try {
                     sessions += read(entry.id) ?: throw StorageException(Kind.OTHER)
                 } catch (e: StorageException) {
