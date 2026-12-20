@@ -15,6 +15,7 @@ internal fun AskLayer(ask: Ask?, flow: SessionFlow, content: @Composable () -> U
     AskBox(
         open = ask != null,
         question = shown?.question.orEmpty(),
+        detail = shown?.detail,
         yesText = shown?.yesText.orEmpty(),
         noText = stringResource(Res.string.cancel),
         onYes = { ask?.let { flow.reply(it, yes = true) } },

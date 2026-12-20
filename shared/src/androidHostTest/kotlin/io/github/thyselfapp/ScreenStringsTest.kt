@@ -1,5 +1,7 @@
 package io.github.thyselfapp
 
+import io.github.thyselfapp.screens.promptResource
+import io.github.thyselfapp.screens.splitAsk
 import io.github.thyselfapp.session.Prompt
 import io.github.thyselfapp.session.Question
 import org.w3c.dom.Element
@@ -100,5 +102,33 @@ class ScreenStringsTest {
         val starts = setOf("anxious", "upset", "excited")
         val promptLike = names.filter { it.substringBefore('_') in starts && it !in headings }
         assertEquals(Prompt.entries.map { it.id }.sorted(), promptLike.sorted(), "A prompt without an ID")
+    }
+
+    @Test
+    fun everyQuestionIsItsFirstSentenceAndWhatFollowsIt() {
+        val strings = stringsOf("strings.xml").toMap()
+        for (key in listOf(
+            "draft_delete_ask",
+            "finish_ask",
+            "fragment_remove_ask",
+            "damaged_ask",
+            "damaged_ask_open",
+        )) {
+            val text = strings.getValue(key)
+            val (question, detail) = splitAsk(text)
+            assertTrue(question.endsWith("?") && question.count { it == '?' } == 1, "$key: the question")
+            assertEquals(text, "$question ${detail ?: error("$key: nothing after the question")}", key)
+        }
+        assertEquals("One." to null, splitAsk("One."))
+        assertEquals("One?" to "Two. Three.", splitAsk("One? Two. Three."))
+    }
+
+    @Test
+    fun everyPromptHasItsText() {
+        // Looked up by group, so a prompt in the wrong group fails here and not on a phone, and each one's string is
+        // the one named for its stored ID.
+        Prompt.entries.forEach {
+            assertEquals(it.id, promptResource(it).key, it.name)
+        }
     }
 }

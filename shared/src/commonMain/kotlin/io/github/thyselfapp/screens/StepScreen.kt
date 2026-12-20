@@ -31,12 +31,8 @@ import io.github.thyselfapp.flow.FlowState
 import io.github.thyselfapp.flow.SessionFlow
 import io.github.thyselfapp.flow.Step
 import io.github.thyselfapp.flow.Writing
-import io.github.thyselfapp.flow.fragmentsOn
 import io.github.thyselfapp.session.Fragment
-import io.github.thyselfapp.session.Mode
 import io.github.thyselfapp.session.Question
-import io.github.thyselfapp.session.canAddFragment
-import io.github.thyselfapp.session.hasWriting
 import io.github.thyselfapp.shared.resources.Res
 import io.github.thyselfapp.shared.resources.add
 import io.github.thyselfapp.shared.resources.back
@@ -44,7 +40,6 @@ import io.github.thyselfapp.shared.resources.cancel
 import io.github.thyselfapp.shared.resources.finish
 import io.github.thyselfapp.shared.resources.fragment_edit
 import io.github.thyselfapp.shared.resources.fragment_field
-import io.github.thyselfapp.shared.resources.fragment_has_writing
 import io.github.thyselfapp.shared.resources.fragment_remove
 import io.github.thyselfapp.shared.resources.fragments_help
 import io.github.thyselfapp.shared.resources.fragments_help_upset
@@ -52,14 +47,10 @@ import io.github.thyselfapp.shared.resources.next
 import io.github.thyselfapp.shared.resources.part_last
 import io.github.thyselfapp.shared.resources.part_of
 import io.github.thyselfapp.shared.resources.save
-import io.github.thyselfapp.shared.resources.two_chosen
-import io.github.thyselfapp.shared.resources.unpack_help
-import io.github.thyselfapp.shared.resources.unpack_help_short
 import io.github.thyselfapp.ui.ActionButton
 import io.github.thyselfapp.ui.ActionStyle
 import io.github.thyselfapp.ui.ActionStyle.Quiet
 import io.github.thyselfapp.ui.Chip
-import io.github.thyselfapp.ui.ChipKind
 import io.github.thyselfapp.ui.MessageLine
 import io.github.thyselfapp.ui.PartBar
 import io.github.thyselfapp.ui.ScreenColumn
@@ -68,7 +59,6 @@ import io.github.thyselfapp.ui.WordField
 import org.jetbrains.compose.resources.stringResource
 
 private const val QUESTIONS = 3
-private const val CHOSEN_AT_MOST = 2
 
 /**
  * One step of a session. Each step has its own key, so a field, its cursor and the scroll position are never carried
@@ -90,13 +80,12 @@ internal fun StepScreen(state: FlowState, writing: Writing, flow: SessionFlow, n
                 val shown = messageShown(state, message, flow)
                 MessageLine(shown.text, Modifier.padding(top = 16.dp), shown.actionText, shown.action)
             }
-            val fieldShown = if (writing.step.kind == Step.Kind.LISTING) {
+            if (writing.step.kind == Step.Kind.LISTING) {
                 Listing(state, writing, flow, newest)
             } else {
-                Unpacking(writing, flow)
-                false
+                Unpacking(state, writing, flow, newest)
             }
-            Navigation(writing, flow, filled = !fieldShown)
+            Navigation(writing, flow, filled = !writing.listingFieldShown)
         }
     }
 }
@@ -104,15 +93,13 @@ internal fun StepScreen(state: FlowState, writing: Writing, flow: SessionFlow, n
 /** One tap on a fragment. Not a data class: a second tap on the same one is another tap. */
 private class ChipTap(val id: String)
 
-/** Draws a listing step, and says whether its field is there. */
+/** Draws a listing step. */
 @Composable
-private fun Listing(state: FlowState, writing: Writing, flow: SessionFlow, newest: () -> FlowState): Boolean {
+private fun Listing(state: FlowState, writing: Writing, flow: SessionFlow, newest: () -> FlowState) {
     val at = writing.at
     val question = checkNotNull(writing.step.question)
     val notes = writing.session.notes.first { it.question == question }
     val editing = writing.listing.editing
-    // The same rule as SessionFlow's: a short session has one fragment for each question.
-    val fieldShown = editing != null || writing.session.canAddFragment(question, "x")
 
     ListingHeader(question, notes.text, upsetStart = question == Question.UPSET && notes.fragments.isEmpty())
     // A tapped fragment's field can be out of sight above the fragments, with or without focus, also when it's being
@@ -128,7 +115,7 @@ private fun Listing(state: FlowState, writing: Writing, flow: SessionFlow, newes
             view.bringIntoView()
         }
     }
-    if (fieldShown) {
+    if (writing.listingFieldShown) {
         WordField(
             value = { newest().writing?.takeIf { it.at == at }?.listing?.text.orEmpty() },
             onValueChange = { flow.listingTextChanged(at, it) },
@@ -143,7 +130,6 @@ private fun Listing(state: FlowState, writing: Writing, flow: SessionFlow, newes
         flow.editFragment(at, it)
         tap = ChipTap(it)
     }
-    return fieldShown
 }
 
 @Composable
@@ -208,52 +194,6 @@ private fun FragmentChips(fragments: List<Fragment>, onTap: (id: String) -> Unit
     }
 }
 
-/** A plain stand-in for the unpacking step: what's shown to pick from, and nothing to write yet. */
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun Unpacking(writing: Writing, flow: SessionFlow) {
-    val colors = Thyself.colors
-    val at = writing.at
-    val short = writing.session.mode == Mode.SHORT
-    val fragments = writing.session.fragmentsOn(writing.step)
-    val two = !short && fragments.count { it.chosen } >= CHOSEN_AT_MOST
-    BasicText(
-        stringResource(if (short) Res.string.unpack_help_short else Res.string.unpack_help),
-        style = Thyself.type.body.copy(color = colors.ink),
-        modifier = Modifier.padding(top = 24.dp),
-    )
-    Spacer(Modifier.height(20.dp))
-    FlowRow(
-        Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        for (fragment in fragments) {
-            key(fragment.id) {
-                Chip(
-                    fragment.text,
-                    { flow.toggleChosen(at, fragment.id) },
-                    kind = if (short) ChipKind.OneOf else ChipKind.Choice,
-                    chosen = fragment.chosen,
-                    enabled = !two || fragment.chosen,
-                    mark = if (!fragment.chosen && fragment.hasWriting()) {
-                        stringResource(Res.string.fragment_has_writing)
-                    } else {
-                        null
-                    },
-                )
-            }
-        }
-    }
-    if (two) {
-        BasicText(
-            stringResource(Res.string.two_chosen),
-            style = Thyself.type.small.copy(color = colors.quiet),
-            modifier = Modifier.padding(top = 12.dp),
-        )
-    }
-}
-
 /** Back, and Next or Finish. [filled] makes the forward one the screen's main action. */
 @Composable
 private fun Navigation(writing: Writing, flow: SessionFlow, filled: Boolean) {
@@ -266,9 +206,9 @@ private fun Navigation(writing: Writing, flow: SessionFlow, filled: Boolean) {
     ) {
         ActionButton(stringResource(Res.string.back), { flow.back(at) }, style = ActionStyle.Quiet)
         if (writing.isLast) {
-            ActionButton(stringResource(Res.string.finish), { flow.finish(at) }, style = style)
+            ActionButton(stringResource(Res.string.finish), { flow.finish(at) }, style = style, atEnd = true)
         } else {
-            ActionButton(stringResource(Res.string.next), { flow.next(at) }, style = style)
+            ActionButton(stringResource(Res.string.next), { flow.next(at) }, style = style, atEnd = true)
         }
     }
 }
