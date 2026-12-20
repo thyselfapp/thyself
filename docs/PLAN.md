@@ -42,7 +42,7 @@ Short lines of our own, a sentence or two each, shown where they help and never 
 
 - **What each question gives you:** a list of steps, or a fear cut down to size; the real cause, not a general resentment; a direction.
 - **The principles:** listing helps before anything is solved. Assume there's an upset, even when you don't feel one (shown when question 2 has no fragments yet). Excitement is information, though easily misread. Expect a mess.
-- A short "how this works" for the first session, skippable and reachable again from the about screen.
+- A short "how this works", three lines under the choice of mode and on the about screen.
 
 ### What a session holds
 
