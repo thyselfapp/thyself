@@ -33,7 +33,8 @@ the build or tests only if asked to, and leave `git status --short` as you found
 4. **Protected changes against the spec:** list every protected change in the diff (the
    policy's list: network access, the user's words written outside the database, the schema and the
    backup format, quoted text and its credit, app lock and screen privacy, dependencies and
-   versions, any `AndroidManifest.xml` change, weakened tests, loosened checks). Beside each, cite
+   versions, any `AndroidManifest.xml` change, weakened tests, loosened checks; a lint rule
+   switched off on one declaration with its reason beside it isn't a loosened check). Beside each, cite
    the line of the approved spec that names that specific thing, or write "not covered". A loose
    mention doesn't cover it, and nor does a spec line for something narrower than the diff does.
    "Not covered" is an Important finding: the agent merges a medium PR on the strength of this

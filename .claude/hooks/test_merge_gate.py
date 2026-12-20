@@ -6,7 +6,9 @@ import tempfile
 import unittest
 from unittest import mock
 
+import merge_gate
 from merge_gate import (
+    LOCAL_SETTINGS as REAL_LOCAL_SETTINGS,
     AGENT_MARKER,
     Pr,
     agent_approval_body,
@@ -275,6 +277,11 @@ class AgentAccount(unittest.TestCase):
             self.assertEqual("/bot", run.call_args.kwargs["env"]["GH_CONFIG_DIR"])
             gh(["api", "user"], ".", as_maintainer=True)
             self.assertNotIn("GH_CONFIG_DIR", run.call_args.kwargs["env"])
+
+    def test_the_local_settings_are_the_ones_in_this_repositorys_claude_folder(self):
+        hooks = os.path.dirname(os.path.abspath(merge_gate.__file__))
+        expected = os.path.join(os.path.dirname(hooks), "settings.local.json")
+        self.assertEqual(expected, os.path.normpath(REAL_LOCAL_SETTINGS))
 
     def test_unset_it_is_read_from_the_local_settings_beside_the_hooks(self):
         # A session started above the repository doesn't load .claude/settings.local.json into its environment.

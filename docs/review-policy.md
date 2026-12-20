@@ -60,7 +60,7 @@ A spec that says only "exports sessions" or "adds a database library" covers not
 
 Three protected changes are never covered by a spec: adding network access of any kind, deleting or weakening tests, and loosening a lint rule or check. They're always high. That includes switching off or widening dependency verification in `gradle/verification-metadata.xml` (`verify-metadata`, trusted artifacts or keys), and changing the version of a lint tool in the catalogue.
 
-Switching a lint rule off for one declaration in the code (`@Suppress` or `@SuppressLint`, with its reason beside it) isn't loosening a rule: the lint settings stay as they are. It's an ordinary change, and a spec covers it with the code it sits on. Switching a rule off for a whole file or more, or without a reason, is loosening.
+Switching a lint rule off on one declaration in the code (a `@Suppress` or `@SuppressLint` on one class, function, property or parameter, with its reason beside it) isn't loosening a rule: the lint settings stay as they are. It's an ordinary change, and a spec covers it with the code it sits on. Switching a rule off for a whole file, or without a reason, is loosening.
 
 **What this buys for dependencies is narrow.** A new dependency needs a line in a module's build script, which is a protected path, so adding one is always a high PR: its own small one, with the catalogue entry and the verification metadata. What a spec covers without the maintainer is a version change to a dependency it names.
 
