@@ -6,76 +6,85 @@ The screens for starting, writing, leaving, picking up again and finishing a ses
 
 ### The design system
 
-**Compose's foundation layer and a few components of our own, with no new dependency.** The app needs text, text fields, buttons, chips, a progress bar and a dialog, and foundation has the parts for all of them. Material 3 would bring a second library to keep in step with Compose, and it has no stable version made for Compose 1.12.
+**Compose's foundation layer and a few components of our own, with no new dependency.** The app needs text, text fields, buttons, chips, a progress bar and a question box, and foundation has the parts for all of them. Material 3 would bring a second library to keep in step with Compose, and it has no stable version made for Compose 1.12.
 
 In `io.github.thyselfapp.ui`:
 
-- A theme with one light and one dark set of colours, following the phone's setting. Text has a contrast of at least 4.5:1 in both, and so do the edges of fields and chips at 3:1. A test works the ratios out from the colours.
-- Type in `sp` from a short scale, with the system font. Every screen scrolls, so nothing is cut off at the largest font size.
-- Anything that can be tapped is at least 48 dp high and has a role (button, checkbox, text field) and, where the text isn't enough, a spoken label.
-- The content clears the system bars, the display cutout and the keyboard, and the field being typed in stays in view. On a wide screen the column is at most 640 dp.
+- A theme with one light and one dark set of colours, following the phone's setting. The colours used together are listed in one place as pairs: text has a contrast of at least 4.5:1, and the edges of fields and chips 3:1. A test works the ratios out from that list.
+- The system font, in `sp`. Every screen scrolls, and nothing is cut off with the phone's font size at 200%.
+- Anything that can be tapped is at least 48 dp high and wide and has a role, and a spoken label where its text isn't enough. Nothing is shown by colour alone: a chosen chip has a tick.
+- Content is padded with `safeDrawing` and `imePadding`, and the field being typed in stays in view. `MainActivity` calls `enableEdgeToEdge()`, so every Android version lays out alike, with bar icons that suit the theme. The column is at most 640 dp wide, centred.
+- **Questions** ("Delete this session?") are drawn over the screen in the app's own window, not in a separate one. Back or a tap outside means no. A screen reader can't reach what's behind.
 
 ### The steps
 
-A session is a row of steps, one on screen at a time, with **Back** and **Next** and a bar showing how far along it is.
+A session is a row of steps, one on screen at a time, with **Back** and **Next**.
 
 - **Full:** for each question in turn, a listing step and then an unpacking step.
 - **Short:** a listing step for each question, then one unpacking step for all three.
-- Back and Next always work, whatever has been filled in. An unpacking step with no fragments to choose from is passed over in both directions.
-- The last step has **Finish** in place of Next. If there are no fragments at all, the last step is the last listing one.
+- Back and Next work whatever has been filled in. An unpacking step with no fragments to choose from is passed over in both directions.
+- The last step has **Finish** in place of Next. If there's nothing to unpack there, the last step is the last listing one, and Next turns into Finish or back as fragments come and go.
+- Back on the first step goes to the start screen.
+- The bar shows which of the three questions this is, or the last part of a short session, so it doesn't change as steps are passed over.
 
-**The step isn't stored.** While the app is alive it stays where it was. When a draft is picked up after that, it opens at the furthest step with something in it: an unpacking step if a fragment there is chosen or has writing, otherwise the listing step of the last question with a fragment, otherwise the first.
+**The step isn't stored.** While the app is alive it stays where it was. When a draft is picked up after that, it opens at the latest step, in the order above, with something in it: a listing step has something if its question has a fragment, an unpacking step if one of its fragments is chosen or has writing. With nothing anywhere, it's the first.
 
 ### The listing step
 
 - The question, the help line (`fragments_help`; for upset, `fragments_help_upset` until there's a fragment), the hints, a one-line field, and the fragments as chips in the order they were added.
-- The keyboard's action key and an **Add** button both add what's typed, clear the field and keep the keyboard open. A blank field does nothing.
-- Tapping a chip opens a dialog to change its text or remove it. Removing one that has writing asks first, and says the writing goes too.
-- In short mode the field is there only until the question has its fragment.
-- **Nothing typed is dropped:** text still in the field is added as a fragment on Next, Back, Finish, leaving for the start screen, and when the app goes to the background.
+- The keyboard's action key and an **Add** button both add what's typed and clear the field. A blank field does nothing. In full mode the keyboard stays open for the next one. In short mode the field goes once the question has its fragment, and the keyboard closes.
+- **Tapping a chip edits it in the same field,** with **Save** and **Remove** in place of Add, also in short mode. What was in the field is added first. Saving a blank leaves the fragment as it was. Removing one that has writing asks first.
+- **Nothing typed is dropped.** On Next, Back, Finish, leaving for the start screen, and when the app goes to the background, text in the field is added, or saved to the fragment being edited. Text the keyboard is still composing counts. Turning the phone doesn't count as going to the background, and leaves the field as it is.
 
 ### The unpacking step
 
 - The help line (`unpack_help` or `unpack_help_short`) and the fragments as chips, which are now chosen and un-chosen by tapping. In short mode they're grouped by question.
-- Full mode: when two are chosen, the others are disabled until one is put back. Short mode: choosing another moves the choice.
-- An unchosen fragment that has writing is marked, in words for a screen reader too.
+- Full mode: when two are chosen, the others are disabled and `two_chosen` says why. Short mode: choosing another moves the choice, and the chips are read out as one choice out of several.
+- An unchosen fragment that has writing is marked with `fragment_has_writing`.
 - Below, for each chosen fragment: its text as a heading, a field under each prompt the mode shows, in bolt 2's order and with the anxious headings in full mode, then the field for what it comes to.
 - A prompt that already has an answer is shown with the text stored beside it, not today's.
-- Every change to a field goes through bolt 2's functions and then `DraftSaver.change`. The fields hold exactly what was typed.
+- Every change to a field goes through bolt 2's functions and then `DraftSaver.change`. `SessionFlow` keeps each field's text as typed while the session is open, because bolt 2 removes a blank answer: a space or a new line at the start must not vanish under the cursor.
 
 ### Start, resume, finish, discard
 
-- **The start screen** offers a full and a short session, with how long each takes. With an unfinished session, it offers only to continue it, with the day it was started, or to delete it, which asks first. Starting another means finishing or deleting that one, because there's only ever one.
-- **The first time,** when there's no session at all, the three `how_it_works` lines are above the choice. They aren't in the way, so there's nothing to skip or remember.
-- **Finish** asks first, because a finished session can't be changed. It then calls `DraftSaver.finish` and goes back to the start screen only once that has worked, with a line saying it's saved. A session that `isEmpty` is discarded instead, without asking.
-- **The system's back gesture** does what Back does, and on the first step goes to the start screen. The draft stays.
+- **The start screen** waits for `draft()` before it offers anything. Then: a full and a short session, with how long each takes. With an unfinished session, it offers only to continue it, with the day it was started, or to delete it, which asks first. Starting another means finishing or deleting that one, because there's only ever one.
+- **An empty session is never kept.** Leaving one for the start screen deletes it without asking, and so does finding one when the app opens. So a tap on the wrong mode costs nothing.
+- **How it works:** the three `how_it_works` lines are under the choice of mode, each time. They're short and in nobody's way, so there's nothing to skip or remember. Bolt 7 puts them on the about screen too.
+- **Finish** asks first, because a finished session can't be changed. (If bolt 5 allows editing, it changes this text.) It goes back to the start screen only once `DraftSaver.finish` has worked, with `finished`. An empty session is deleted instead, without asking.
+- **One thing at a time.** While a start, finish, delete or new file is under way, the fields can't be typed in and the buttons and Back do nothing, so no writing can arrive too late to be saved. A button acts only for the step and the session it was drawn for, so a second quick tap never reaches the next one.
+- **The system's back gesture** does what Back does on a step, and closes a question or an edit first if one is open. On the start screen the app doesn't handle it. The handler is `androidx.activity.compose.BackHandler`, which `androidApp` already has, passed into `App`.
 
-### When saving goes wrong
+### When something goes wrong
 
-Nothing a user wrote leaves the screen because of an error. One line under the bar shows `DraftSaver`'s status: nothing while `Saved` or `Saving`, and on `Failed` what happened with a **Try again** button, until it works.
+Nothing a user wrote leaves the screen because of an error. Each message stays until its own action has worked, so it doesn't flicker as someone types, and is announced to a screen reader when it appears. **Try again** repeats the action that failed.
 
-| When | What's shown |
-|---|---|
-| `Failed(FULL)` | The phone is out of space, the writing is still here but not saved, try again |
-| `Failed` of any other kind | The writing is still here but not saved, try again |
-| The draft is unreadable | It can't be read, and can be deleted, with a question first. Until then no other session can start |
-| `DAMAGED`, at any point | The file is damaged. **Start a new file** keeps the damaged one on the phone, unchanged, and starts empty. Asks first, and says the sessions in it won't be shown any more |
-| `NEWER` | The file is from a newer version of Thyself: update the app. Nothing to tap |
-| `OTHER` on opening | It couldn't be opened, try again |
+| What failed | Where | What's shown |
+|---|---|---|
+| Saving, with `FULL` | On the step, and on the start screen if the user goes back | `not_saved_full`, try again |
+| Saving, any other kind but `DAMAGED` | The same | `not_saved`, try again |
+| Starting a session | Start screen | `cannot_start`, try again |
+| Finishing | On the step, still open | `cannot_finish`, try again |
+| Deleting | Start screen | `cannot_delete`, try again |
+| Opening, with `OTHER` or `FULL` | Start screen | `cannot_open`, try again |
+| Opening, with `NEWER` | Start screen | `newer`, nothing to tap |
+| The draft is `Unreadable` | Start screen | `draft_unreadable`, and Delete it, which asks first |
+| Anything, with `DAMAGED` | Start screen | `damaged` and **Start a new file**, which asks first |
+| Saving or finishing, with `DAMAGED` | On the step | `damaged_open` and **Start a new file**, which asks first |
 
-If `DAMAGED` comes up during a session, the session stays on screen with the failed line. Its text can still be selected and copied before the user chooses to start a new file from the start screen.
+**A session that's open when the file is damaged is carried over.** After `setAside()`, it's put into the new file with `SessionStore.start` and gets a new `DraftSaver`, and the user goes on writing where they were. If that fails, it stays on screen and Try again repeats it.
 
 ### Where the state lives
 
-- `SessionFlow`, a plain class in shared code with no Compose in it, holds the open session, the step, the text in the listing field and its `DraftSaver`, and has every rule above. The screens only draw its state and call it, so the rules are tested without a screen.
-- One `SessionStore`, one `SessionFlow` and one scope (`SupervisorJob` with a background dispatcher) live as long as the process, made on first use. Turning the phone, or closing the activity, loses nothing and cancels nothing.
-- The screens load the texts from resources and give them to `SessionFlow` when a session starts.
+- `SessionFlow`, a plain class in shared code with no Compose in it, holds the open session, the step, the fields' text, any question being asked, what failed, and its `DraftSaver`, and has every rule above. It's given the store, the clock and the UTC offset. The screens only draw its state and call it, so the rules are tested without a screen.
+- One `SessionStore`, one `SessionFlow` and one scope (`SupervisorJob` with a background dispatcher) live as long as the process, in an object in `androidApp` made on first use. Turning the phone, or closing the activity, loses nothing and cancels nothing.
+- `MainActivity.onStop` tells `SessionFlow` that the app goes to the background, unless `isChangingConfigurations`.
 
 ### The user's words stay in the app
 
-- **Not in saved instance state,** which Android keeps outside the app: no text field may use `rememberSaveable` or `rememberTextFieldState`. After the process is killed, everything comes from the database.
-- **Not to autofill or Android's content capture:** the activity's root view is marked `IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS` and, on Android 11 and later, `IMPORTANT_FOR_CONTENT_CAPTURE_NO_EXCLUDE_DESCENDANTS`. On Android 10, where the second doesn't exist, content capture is turned off through its manager.
+- **Not in saved instance state,** which Android keeps outside the app: no screen uses `rememberSaveable`, `rememberTextFieldState`, a `Saver`, `SavedStateHandle` or `onSaveInstanceState`. After the process is killed, everything comes from the database.
+- **Not to autofill or Android's content capture.** `MainActivity.onCreate` sets `IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS` on the window's decor view and, from Android 11, `IMPORTANT_FOR_CONTENT_CAPTURE_NO_EXCLUDE_DESCENDANTS`. On Android 10, which lacks the second, it calls `ContentCaptureManager.setContentCaptureEnabled(false)`. Bolt 7's `FLAG_SECURE` comes on top.
 - Not in logs, as everywhere.
+- The clipboard gets only what the user selects and copies themself.
 - What the keyboard may learn, and screenshots, are bolt 7's.
 
 ### Our own words
@@ -88,46 +97,61 @@ In `composeResources/values/strings.xml`, all ours:
 | `start_short` / `start_short_time` | Short session / About 5 minutes |
 | `draft_continue` / `draft_started` | Continue your session / Started on %1$s |
 | `draft_delete` / `draft_delete_ask` | Delete it / Delete this session? What you wrote in it will be gone. |
-| `back` / `next` / `add` / `finish` | Back / Next / Add / Finish |
+| `back` / `next` / `add` / `save` / `finish` / `cancel` | Back / Next / Add / Save / Finish / Cancel |
+| `part_of` / `part_last` | Question %1$d of 3 / Last part |
 | `finish_ask` | Finish this session? You won't be able to change it afterwards. |
 | `finished` | Session saved. |
-| `fragment_edit` / `fragment_remove` | Change this / Remove |
+| `fragment_edit` / `fragment_remove` | Change "%1$s" / Remove |
 | `fragment_remove_ask` | Remove this? What you wrote about it will be gone too. |
 | `fragment_has_writing` | You wrote about this |
-| `pick_first` | Pick something above to start. |
-| `not_saved_full` | Your phone is out of space, so this isn't saved yet. What you wrote is still here. |
-| `not_saved` | This isn't saved yet. What you wrote is still here. |
+| `two_chosen` | That's two. To choose another, put one back. |
+| `not_saved_full` | Your phone is out of space, so your latest changes aren't saved yet. They're still here. |
+| `not_saved` | Your latest changes aren't saved yet. They're still here. |
+| `cannot_start` | The session couldn't be started. |
+| `cannot_finish` | The session couldn't be finished. What you wrote is still here. |
+| `cannot_delete` | The session couldn't be deleted. |
+| `cannot_open` | Your sessions couldn't be opened. |
 | `try_again` | Try again |
 | `draft_unreadable` | Your unfinished session can't be read. You can delete it and start another. |
 | `damaged` | The file with your sessions is damaged and can't be opened. |
+| `damaged_open` | The file with your sessions is damaged, so your latest changes can't be saved to it. They're still here. |
 | `damaged_new` | Start a new file |
-| `damaged_ask` | Start a new file? The damaged one stays on this phone, but the sessions in it won't be shown here any more. |
+| `damaged_ask` | Start a new file? Thyself can't open the damaged one, so the sessions in it won't be shown any more. It stays on this phone until you uninstall Thyself. |
+| `damaged_ask_open` | Start a new file? This session goes on in it. Thyself can't open the damaged one, so the older sessions won't be shown any more. It stays on this phone until you uninstall Thyself. |
 | `newer` | Your sessions were saved by a newer version of Thyself. Update the app to open them. |
-| `cannot_open` | Your sessions couldn't be opened. |
 
-Dialogs use the words of the action and `cancel`, Cancel. The step bar is read out as `step_of`, "Step %1$d of %2$d".
+The date in `draft_started` is written as in exports, "Tuesday 8 December 2026", because the app is in English only.
 
 ### Tests
 
-On the JVM, for `SessionFlow` with a store on a real file and one that can be made to fail:
+On the JVM, for `SessionFlow` with a store on a real file and one that can be held or made to fail:
 
-- The steps of each mode, with and without fragments, forwards and backwards. Picking up a draft at every possible furthest step.
-- Text left in the field becomes a fragment on each of the ways out listed above, once and not twice.
-- Every rule that asks first does, and nothing is lost when the user says no.
-- Finish with an empty session, a failed finish with the session still open, two quick taps on Finish, on Next and on starting a session.
-- Each row of the error table, `DAMAGED` in the middle of a session and after `setAside()`.
+- The steps of each mode, with and without fragments, forwards and backwards, and as the last fragment comes and goes. Picking up a draft at each possible latest step, with gaps before it.
+- Text in the field, new or an edit, is kept on each of the ways out listed above, once and not twice. Turning the phone leaves it.
+- Everything that asks first does, and nothing changes when the user says no.
+- While a finish, start, delete or new file is held, typing, Back, Next and a second tap do nothing. A late tap meant for one step or session never acts on another.
+- An empty session is deleted on leaving and on opening, without a question.
+- Each row of the error table: what's shown, that it stays until its action works, and that Try again repeats the right action.
+- `DAMAGED` in the middle of a session: after a new file, the session is in it whole and goes on saving.
 - A new `SessionFlow` on the same file, as after a kill, has everything that was saved.
+- An answer that starts with a space or a new line keeps its field as typed.
 - `practice.xml` has exactly one prompt for each `Prompt` ID, and `strings.xml` every key above.
-- The contrast of every pair of colours used together.
-- A check on the source that no screen uses `rememberSaveable` or `rememberTextFieldState`.
+- The contrast of every listed pair.
+- No screen's source has any of the names ruled out under "Not in saved instance state".
 
-On the emulators, recorded in the PR with screenshots of invented content: a full and a short session from start to finish; turning the phone, going to the background and being killed at each kind of step; the largest font size; light and dark; a small phone with the keyboard open; TalkBack's labels, read from the accessibility tree; and that the saved instance state, autofill and content capture get none of the text.
+On the emulators (API 26, 34 and a current one, as far as they're installed), recorded in the PR with screenshots of invented content:
+
+- A full and a short session from start to finish.
+- Turning the phone, going to the background and being killed, at each kind of step.
+- Font size at 200%, light and dark, and a small phone with the keyboard open.
+- The accessibility tree: every control has a role and a label.
+- **The words stay in,** each checked with a marker word typed in every field: the activity's saved state, written out as a parcel in a debug harness that isn't committed, doesn't have it; a test autofill service is offered no fields; and the content capture setting is read back from the decor view.
 
 ## Protected changes this spec covers
 
-- **Manifest, the activity only:** `android:theme="@style/Theme.Thyself"`, whose parent is the platform's `Theme.Material.Light.NoActionBar` (`Theme.Material.NoActionBar` at night), and `android:windowSoftInputMode="adjustResize"`.
-- **No dependency,** no permission, no schema change and no build script line.
-- The user's words go to the screen and to `thyself.db`, and nowhere else. The user can select and copy text as in any field.
+- **Manifest, the activity only:** `android:theme="@style/Theme.Thyself"` and `android:windowSoftInputMode="adjustResize"`. The style is in `androidApp`'s `res/values/themes.xml`, with the platform's `Theme.Material.Light.NoActionBar` as parent, and in `res/values-night/themes.xml`, with `Theme.Material.NoActionBar`.
+- **No dependency,** no permission, no schema change, and nothing in a build script, the version catalogue or the checksums.
+- The user's words go to the screen and to `thyself.db`, and nowhere else, except what they copy themself.
 
 ## Out of scope
 
@@ -136,14 +160,15 @@ History, reading a finished session and exports (bolt 5). Backup (bolt 6). App l
 ## Acceptance criteria
 
 - Both modes can be done from start to finish on the emulator, and the stored session is what was typed.
-- Killing the app at any step loses at most what bolt 3 allows, plus text in the listing field that was typed since the app last went to the background.
+- Killing the app at any step loses at most what bolt 3 allows, plus text in the listing field typed since the app was last in the background.
 - `./gradlew check assembleDebug assembleRelease` passes, the Kotlin compiles for iOS, and the APK's permissions are unchanged.
 
 ## PRs
 
 | PR | Contents | Expected tier |
 |---|---|---|
-| 1 | `SessionFlow`: the steps, picking up a draft, finishing and discarding | medium |
-| 2 | The theme and components | medium |
-| 3 | The start and listing screens, wired to the store; the manifest attributes | medium |
-| 4 | The unpacking screen, the dialogs and the error states | medium |
+| 1 | `SessionFlow`: the steps, the fields, picking up a draft | medium |
+| 2 | `SessionFlow`: finishing, deleting, errors and a damaged file | medium |
+| 3 | The theme and components | medium |
+| 4 | The start and listing screens, wired to the store; the manifest attributes; what keeps the words in | medium |
+| 5 | The unpacking screen, the questions and the error messages | medium |
