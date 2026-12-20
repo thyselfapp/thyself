@@ -59,11 +59,11 @@ Copied from Drying Day and changed only as listed:
 |---|---|
 | `docs/review-policy.md` | The protected changes and "never covered" list from PLAN.md's "What changes from Drying Day's rules"; examples that mention weather, location or thresholds rewritten for this app |
 | `REVIEW.md` | The app's purpose; "What Important means here" from PLAN.md; "Always check" rewritten: no user text in logs, exceptions or notifications; user-facing text in string resources; times shown in the zone stored with the session; export and backup changes come with golden-file or round-trip tests; no network; no quoted article text beyond the agreed list |
-| `.github/CODEOWNERS` | Unchanged apart from the header comment. `@frangipanes` stays the owner |
+| `.github/CODEOWNERS` | `@frangipanes` stays the owner. Added: `gradle/gradle-daemon-jvm.properties`, `*.p12`, `*.pfx`, `.mcp.json`, `AGENTS.md`, and `CLAUDE.md` and `.claude/` in any folder; the policy lists them too |
 | `.github/rulesets/main.json` | Unchanged |
 | `.github/pull_request_template.md` | Unchanged |
 | `.claude/settings.json` | Unchanged |
-| `.claude/hooks/merge_gate.py` | `BOT_GH_CONFIG` is read from the environment variable `THYSELF_BOT_GH_CONFIG`, set outside the repository, so no path on the maintainer's machine is committed; unset, the script refuses to act. `SPEC_GATED` also matches `shared/src/**/sqldelight/**` (the schema and migrations, from bolt 3), so a PR touching them is never low |
+| `.claude/hooks/merge_gate.py` | `BOT_GH_CONFIG` is read from the environment variable `THYSELF_BOT_GH_CONFIG`, set outside the repository, so no path on the maintainer's machine is committed; unset, the script refuses to act. `SPEC_GATED` also matches `shared/src/**/sqldelight/**` and any `.sq` or `.sqm` file (the schema and migrations, from bolt 3), so a PR touching them is never low |
 | `.claude/hooks/maintainer.py`, `check_before_stop.py` | Unchanged |
 | `.claude/hooks/test_*.py` | The environment variable in place of the path, with a test that the script refuses when it's unset; one test that a schema file is never low |
 | `.claude/agents/spec-reviewer.md`, `tier-reviewer.md` | "Drying Day" becomes "Thyself", the gh config directory named by `THYSELF_BOT_GH_CONFIG`, and the rule conflicts list (item 3) rewritten for this app: no network, no user text leaving the app's database except through an export, F-Droid, string resources, protected paths |

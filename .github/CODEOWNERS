@@ -16,6 +16,8 @@
 /gradlew.bat             @frangipanes
 gradle.properties        @frangipanes
 /gradle/wrapper/         @frangipanes
+# Chooses the JDK that runs the build, and where to download it from
+/gradle/gradle-daemon-jvm.properties @frangipanes
 /scripts/                @frangipanes
 
 # Lint and formatting rules, including module lint configs and baselines
@@ -25,8 +27,10 @@ lint.xml                 @frangipanes
 *baseline*.xml           @frangipanes
 
 # The guardrails themselves
-/.claude/                @frangipanes
-/CLAUDE.md               @frangipanes
+.claude/                 @frangipanes
+CLAUDE.md                @frangipanes
+AGENTS.md                @frangipanes
+.mcp.json                @frangipanes
 /REVIEW.md               @frangipanes
 /docs/review-policy.md   @frangipanes
 
@@ -38,5 +42,7 @@ lint.xml                 @frangipanes
 /LICENSE                 @frangipanes
 *.jks                    @frangipanes
 *.keystore               @frangipanes
+*.p12                    @frangipanes
+*.pfx                    @frangipanes
 keystore.properties      @frangipanes
 /fastlane/**/changelogs/ @frangipanes

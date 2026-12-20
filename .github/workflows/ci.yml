@@ -12,9 +12,10 @@ permissions:
   contents: read
 
 concurrency:
-  # Only superseded PR runs are cancelled: every commit on main keeps its result. Pushes are grouped by
-  # commit, because GitHub keeps only one waiting run in a group, whatever cancel-in-progress says.
-  group: ci-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
+  # Only superseded PR runs are cancelled: every commit on main keeps its result. Every other run has a
+  # group of its own: by default GitHub keeps only one waiting run in a group, whatever cancel-in-progress
+  # says. Not grouped by commit, or a release tag's run would have to wait for main's.
+  group: ci-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
@@ -42,6 +43,9 @@ jobs:
 
       # --continue reports every failing check in one run, not just the first.
       - run: ./gradlew --continue check assembleDebug assembleRelease
+
+      # Tests for the Claude Code hooks that enforce the review policy.
+      - run: python3 -m unittest discover -s .claude/hooks -v
 
       # Tests for the scripts.
       - run: python3 -m unittest discover -s scripts -v
