@@ -63,7 +63,7 @@ Copied from Drying Day and changed only as listed:
 | `.github/rulesets/main.json` | Unchanged |
 | `.github/pull_request_template.md` | Unchanged |
 | `.claude/settings.json` | Unchanged |
-| `.claude/hooks/merge_gate.py` | `BOT_GH_CONFIG` is read from the environment variable `THYSELF_BOT_GH_CONFIG`, set outside the repository, so no path on the maintainer's machine is committed; unset, the script refuses to act. `SPEC_GATED` also matches `shared/src/**/sqldelight/**` and any `.sq` or `.sqm` file (the schema and migrations, from bolt 3), so a PR touching them is never low |
+| `.claude/hooks/merge_gate.py` | `BOT_GH_CONFIG` is read from the environment variable `THYSELF_BOT_GH_CONFIG`, set outside the repository, so no path on the maintainer's machine is committed. If the environment lacks it, it's read from `env` in the ignored `.claude/settings.local.json`; with neither, the script refuses to act. `SPEC_GATED` also matches `shared/src/**/sqldelight/**` and any `.sq` or `.sqm` file (the schema and migrations, from bolt 3), so a PR touching them is never low |
 | `.claude/hooks/maintainer.py`, `check_before_stop.py` | Unchanged |
 | `.claude/hooks/test_*.py` | The environment variable in place of the path, with a test that the script refuses when it's unset; one test that a schema file is never low |
 | `.claude/agents/spec-reviewer.md`, `tier-reviewer.md` | "Drying Day" becomes "Thyself", the gh config directory named by `THYSELF_BOT_GH_CONFIG`, and the rule conflicts list (item 3) rewritten for this app: no network, no user text leaving the app's database except through an export, F-Droid, string resources, protected paths |

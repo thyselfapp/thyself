@@ -46,8 +46,9 @@ Follow "How work is done" in [docs/PLAN.md](docs/PLAN.md) and the policy. In pra
     `gh api user --jq .login` with it names the bot. The `:?` stops an unset variable from
     silently meaning the default config. The default gh config is the maintainer's.
   - `THYSELF_BOT_GH_CONFIG` is the absolute path of the gh config directory logged in as the bot.
-    Keep it out of git, for example under `env` in the ignored `.claude/settings.local.json`.
-    Without it the hooks' scripts refuse to act.
+    Keep it out of git, under `env` in the ignored `.claude/settings.local.json`. The hooks'
+    scripts read it from there if the environment lacks it, as it does in a session started above
+    the repository; with neither, they refuse to act.
   - git: pushes go out as the bot only because this clone's `.git/config` sets
     `credential.https://github.com.helper` to
     `!GH_CONFIG_DIR=<that directory> gh auth git-credential`. In a fresh clone, set

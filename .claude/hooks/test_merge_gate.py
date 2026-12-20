@@ -1,6 +1,8 @@
 """Tests for merge_gate.py and maintainer.py. Run: python3 -m unittest discover -s .claude/hooks"""
 
+import json
 import os
+import tempfile
 import unittest
 from unittest import mock
 
@@ -246,6 +248,18 @@ class RealCodeowners(unittest.TestCase):
 class AgentAccount(unittest.TestCase):
     """Without the agent's gh config named, gh would fall back to whoever is logged in by default."""
 
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.settings = os.path.join(folder.name, "settings.local.json")
+        patcher = mock.patch("merge_gate.LOCAL_SETTINGS", self.settings)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def write_settings(self, text):
+        with open(self.settings, "w") as f:
+            f.write(text)
+
     def test_refuses_when_the_agents_gh_config_is_unset_or_empty(self):
         for value in ({}, {"THYSELF_BOT_GH_CONFIG": ""}):
             with self.subTest(value=value), mock.patch.dict(os.environ, value, clear=True), \
@@ -261,6 +275,31 @@ class AgentAccount(unittest.TestCase):
             self.assertEqual("/bot", run.call_args.kwargs["env"]["GH_CONFIG_DIR"])
             gh(["api", "user"], ".", as_maintainer=True)
             self.assertNotIn("GH_CONFIG_DIR", run.call_args.kwargs["env"])
+
+    def test_unset_it_is_read_from_the_local_settings_beside_the_hooks(self):
+        # A session started above the repository doesn't load .claude/settings.local.json into its environment.
+        self.write_settings(json.dumps({"env": {"THYSELF_BOT_GH_CONFIG": "/bot"}}))
+        with mock.patch.dict(os.environ, {"GH_CONFIG_DIR": "/other"}, clear=True), \
+                mock.patch("merge_gate.subprocess.run") as run:
+            gh(["api", "user"], ".")
+            self.assertEqual("/bot", run.call_args.kwargs["env"]["GH_CONFIG_DIR"])
+
+    def test_the_environment_wins_over_the_local_settings(self):
+        self.write_settings(json.dumps({"env": {"THYSELF_BOT_GH_CONFIG": "/file"}}))
+        with mock.patch.dict(os.environ, {"THYSELF_BOT_GH_CONFIG": "/env"}, clear=True), \
+                mock.patch("merge_gate.subprocess.run") as run:
+            gh(["api", "user"], ".")
+            self.assertEqual("/env", run.call_args.kwargs["env"]["GH_CONFIG_DIR"])
+
+    def test_refuses_when_the_local_settings_dont_name_it(self):
+        for text in ("{", "[]", "{}", '{"env": []}', '{"env": {"THYSELF_BOT_GH_CONFIG": ""}}',
+                     '{"env": {"THYSELF_BOT_GH_CONFIG": 7}}'):
+            self.write_settings(text)
+            with self.subTest(text=text), mock.patch.dict(os.environ, {}, clear=True), \
+                    mock.patch("merge_gate.subprocess.run") as run:
+                with self.assertRaisesRegex(SystemExit, "THYSELF_BOT_GH_CONFIG"):
+                    gh(["api", "user"], ".")
+                run.assert_not_called()
 
 
 class Decisions(unittest.TestCase):
