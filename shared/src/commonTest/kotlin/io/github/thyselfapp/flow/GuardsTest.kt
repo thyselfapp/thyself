@@ -229,6 +229,22 @@ class GuardsTest {
     }
 
     @Test
+    fun openingAgainOnceItIsKnownDoesNothing() = test { rig ->
+        rig.storage.unreadable = "u1"
+        rig.load()
+        rig.flow.deleteDraft("u1")
+        val asking = rig.state
+        rig.flow.load() // The phone was turned.
+        assertEquals(asking, rig.state)
+        rig.flow.reply(rig.state.ask!!, yes = true)
+        rig.settle()
+        val before = rig.state
+        assertTrue(before.canStart)
+        rig.flow.load()
+        assertEquals(before, rig.state)
+    }
+
+    @Test
     fun aTapForAnotherStepOrSessionDoesNothing() = test { rig ->
         rig.begin()
         rig.add("one")

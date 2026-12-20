@@ -186,11 +186,12 @@ class SessionFlow internal constructor(
 
     // Starting and opening
 
-    /** Reads the unfinished session, if nothing is held. */
+    /** Reads the unfinished session, if it isn't known yet. Turning the phone calls this again. */
     fun load() {
         val began = update { c ->
             val s = c.state
-            if (s.underway != null || s.writing != null || s.screen == Screen.WRITING) return@update null
+            val known = s.screen != Screen.LOADING && !s.readFailed
+            if (!s.idle || known) return@update null
             c.with { copy(underway = Underway.OPENING, readFailed = false) }
         }
         if (began != null) scope.launch { open() }
@@ -427,7 +428,7 @@ class SessionFlow internal constructor(
                     copy(underway = Underway.DELETING)
                 }
             } else {
-                next.with { copy(ask = Ask.FinishSession(at)) }
+                next.with { copy(ask = Ask.FinishSession(w.at)) }
             }
         }
         done?.takeIf { it.state.underway == Underway.DELETING }?.let { scope.launch { discard(it, silent = true) } }
