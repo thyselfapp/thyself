@@ -95,8 +95,7 @@ private fun Overlay(
     val scroll = remember { ScrollState(0) }
     val no by rememberUpdatedState(onNo)
     val yes by rememberUpdatedState(onYes)
-    // The second tap of a double tap on the button that asked isn't an answer, whichever it lands on. So neither
-    // button counts until the double-tap time has passed, as the scrim doesn't. The system's Back answers at once.
+    // The second tap of a double tap on the button that asked isn't an answer, wherever it lands.
     val doubleTap = LocalViewConfiguration.current.doubleTapTimeoutMillis
     var ready by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) {
@@ -108,8 +107,7 @@ private fun Overlay(
             .fillMaxSize()
             .background(ScrimColor)
             .pointerInput(Unit) {
-                delay(viewConfiguration.doubleTapTimeoutMillis)
-                detectTapGestures { no() }
+                detectTapGestures { if (ready) no() }
             }
             .windowInsetsPadding(WindowInsets.safeDrawing)
             .padding(20.dp),
@@ -140,9 +138,13 @@ private fun Overlay(
                 )
             }
             ActionButton(noText, { if (ready) no() }, modifier = Modifier.fillMaxWidth().padding(top = 20.dp))
-            ActionButton(yesText, {
-                if (ready) yes()
-            }, modifier = Modifier.fillMaxWidth(), style = ActionStyle.Quiet, centred = true)
+            ActionButton(
+                yesText,
+                { if (ready) yes() },
+                modifier = Modifier.fillMaxWidth(),
+                style = ActionStyle.Quiet,
+                centred = true,
+            )
         }
     }
 }
