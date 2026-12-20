@@ -4,6 +4,7 @@ import io.github.thyselfapp.session.Mode
 import io.github.thyselfapp.session.Prompt
 import io.github.thyselfapp.session.Question
 import io.github.thyselfapp.session.Session
+import io.github.thyselfapp.session.canAddFragment
 import io.github.thyselfapp.session.fragment
 import io.github.thyselfapp.session.isEmpty
 import io.github.thyselfapp.storage.StorageException.Kind
@@ -96,6 +97,14 @@ data class Writing(
 ) {
     val at get() = At(session.id, step, listing.editing)
     val isLast get() = step == steps.last()
+
+    /**
+     * Whether a listing step has its field: while a fragment is being changed, and while another may be added (a
+     * short session has one for each question). The screen draws it from this, and typing is let in by it.
+     */
+    val listingFieldShown
+        get() = step.kind == Step.Kind.LISTING &&
+            (listing.editing != null || step.question?.let { session.canAddFragment(it, "x") } == true)
 
     fun text(key: FieldKey): String = typed[key] ?: session.fragment(key.fragmentId)?.let { f ->
         if (key.prompt == null) f.comesTo else f.answers.firstOrNull { it.promptId == key.prompt.id }?.text

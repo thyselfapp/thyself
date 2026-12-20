@@ -7,7 +7,6 @@ import io.github.thyselfapp.session.Prompt
 import io.github.thyselfapp.session.Session
 import io.github.thyselfapp.session.ShownPrompt
 import io.github.thyselfapp.session.answer
-import io.github.thyselfapp.session.canAddFragment
 import io.github.thyselfapp.session.choose
 import io.github.thyselfapp.session.fragment
 import io.github.thyselfapp.session.hasWriting
@@ -323,8 +322,7 @@ class SessionFlow internal constructor(
     // The listing step
 
     fun listingTextChanged(at: At, text: String) = edit(at) { w ->
-        val canType = w.step.kind == LISTING && (w.listing.editing != null || w.session.canAddTo(w.step))
-        if (canType) w.copy(listing = w.listing.copy(text = text)) else null
+        if (w.listingFieldShown) w.copy(listing = w.listing.copy(text = text)) else null
     }
 
     /** Adds what's typed, or saves it into the fragment being edited. */
@@ -591,5 +589,3 @@ class SessionFlow internal constructor(
         }
     }
 }
-
-private fun Session.canAddTo(step: Step) = step.question?.let { canAddFragment(it, "x") } == true
