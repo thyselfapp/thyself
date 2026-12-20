@@ -26,6 +26,8 @@ CREATE TABLE session (
 CREATE UNIQUE INDEX oneDraft ON session(finishedAtMillis IS NULL) WHERE finishedAtMillis IS NULL;
 ```
 
+SQLDelight 2.4.1 accepts this index as written. If a later version doesn't, the index is replaced only by another that still allows one unfinished session, and this spec is updated in the same PR.
+
 `notes` is everything the user wrote and the text it was written under, as one JSON document:
 
 ```json
@@ -75,7 +77,7 @@ In `io.github.thyselfapp.storage`: the only way in or out of the database. One c
 - `finishedBetween(from: LocalDate, to: LocalDate)`: whole sessions, for exporting a range. The dates are compared in Kotlin, with each session's own offset. Unreadable sessions are left out and their IDs returned alongside, so an export can say so.
 - Long documents are read in pieces of 256K characters, at most 1 MB each, in one transaction, because Android refuses a row over about 2 MB.
 
-**An unreadable session** doesn't hide the others. It's in `history()`, which reads only the columns, so it marks the ones with an impossible offset or an unknown mode and places them by their start in UTC. Writing that can't be read shows up when the session is opened or exported. Nothing writes to its row by itself, and it can be deleted. The one exception is a `save` from a screen that still has that session whole in memory, which puts the writing right.
+**An unreadable session** doesn't hide the others. It's in `history()`, which reads only the columns, so it marks the ones with an impossible offset or an unknown mode and places them by their start in UTC. Writing that can't be read shows up when the session is opened or exported. Nothing writes to its row by itself, and it can be deleted. The one exception is a `save` from a screen that still has that session whole in memory, which puts the writing right; `save` only changes an unfinished row, so this is for a draft only. An unreadable finished session can only be deleted.
 
 **Errors** are one type, `StorageException`, with a kind:
 
@@ -135,7 +137,7 @@ Nothing runs on Android 8's own SQLite before release. SQLDelight checks the sta
 - **Schema:** version 1 exactly as above, the shape of `notes` included, and the `.db` copy of it that migrations are checked against.
 - **Dependencies** (Apache-2.0, from Maven Central except where noted), each at the version the PR checks:
   - `app.cash.sqldelight:gradle-plugin` (the `app.cash.sqldelight` plugin), `app.cash.sqldelight:coroutines-extensions`, `app.cash.sqldelight:android-driver`, and, for iOS builds, `app.cash.sqldelight:native-driver`. The Android driver brings `androidx.sqlite:sqlite` and `sqlite-framework` from Google Maven.
-  - `org.jetbrains.kotlinx:kotlinx-serialization-json` and Kotlin's own serialization plugin, for `notes`.
+  - `org.jetbrains.kotlinx:kotlinx-serialization-json` and Kotlin's own serialization plugin, `org.jetbrains.kotlin.plugin.serialization` (artifact `org.jetbrains.kotlin:kotlin-serialization`), at the same version as Kotlin, for `notes`. Its plugin marker is on Maven Central, so it needs no Gradle Plugin Portal either.
   - `org.jetbrains.kotlinx:kotlinx-coroutines-core`, which Compose already brings in, and `org.jetbrains.kotlinx:kotlinx-coroutines-test` for tests.
   - For tests only, `app.cash.sqldelight:sqlite-driver`, which brings `org.xerial:sqlite-jdbc`. It has native libraries and never goes in the APK.
 
@@ -149,7 +151,7 @@ Screens, including what a storage error looks like (bolt 4). Exports (bolt 5). T
 
 - `./gradlew check assembleDebug assembleRelease` passes, and the Kotlin compiles for iOS.
 - The release APK has no native library from this bolt, and its permissions are unchanged.
-- Killing the app right after typing loses at most the changes not yet written.
+- On the emulator, text typed and then left for two seconds is all there after the app is killed and opened again. Text typed in the instant before the kill may be lost.
 
 ## PRs
 
