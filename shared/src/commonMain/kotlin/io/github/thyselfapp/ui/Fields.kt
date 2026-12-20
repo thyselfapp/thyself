@@ -103,7 +103,8 @@ private fun TextEntry(
     val focused by interaction.collectIsFocusedAsState()
 
     // Kept in memory only, never in Android's saved state.
-    var own by remember { mutableStateOf(TextFieldValue(value())) }
+    // A field drawn again with text already in it, as after turning the phone, starts with the cursor at the end.
+    var own by remember { mutableStateOf(fieldValue(TextFieldValue(), value())) }
     val shown = fieldValue(own, value())
     // What the caller overruled is forgotten, with its cursor and its composing text. Otherwise it would come
     // back with the same text later, and the same refused key typed twice wouldn't be drawn again.
