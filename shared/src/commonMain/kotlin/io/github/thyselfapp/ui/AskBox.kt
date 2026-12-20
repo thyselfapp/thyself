@@ -1,0 +1,122 @@
+package io.github.thyselfapp.ui
+
+import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.isTraversalGroup
+import androidx.compose.ui.semantics.paneTitle
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+
+private val PanelShape = RoundedCornerShape(20.dp)
+private val ScrimColor = Color(0x99000000)
+
+/**
+ * Draws [content] and, while [open], a question over it in the same window (no dialog window, so
+ * what's on screen never goes to another one). Tapping outside the box answers no, with [onNo].
+ * While it's open the keyboard is closed, focus leaves what's behind, and what's behind has its
+ * semantics cleared, so a screen reader and a keyboard can only reach the question.
+ * The system's back gesture is the screen's to send to [onNo]. [noText] is the main button.
+ */
+@Suppress("LongParameterList") // Texts and state come in as parameters.
+@Composable
+fun AskBox(
+    open: Boolean,
+    question: String,
+    yesText: String,
+    noText: String,
+    onYes: () -> Unit,
+    onNo: () -> Unit,
+    modifier: Modifier = Modifier,
+    detail: String? = null,
+    content: @Composable () -> Unit,
+) {
+    val focusManager = LocalFocusManager.current
+    val keyboard = LocalSoftwareKeyboardController.current
+    LaunchedEffect(open) {
+        if (open) {
+            focusManager.clearFocus(force = true)
+            keyboard?.hide()
+        }
+    }
+    Box(modifier.fillMaxSize()) {
+        val behind = if (open) Modifier.focusProperties { canFocus = false }.clearAndSetSemantics {} else Modifier
+        Box(behind) { content() }
+        if (open) {
+            Overlay(question, detail, yesText, noText, onYes, onNo)
+        }
+    }
+}
+
+@Suppress("LongParameterList") // the parts of AskBox that are drawn over the screen, passed on as they are.
+@Composable
+private fun Overlay(
+    question: String,
+    detail: String?,
+    yesText: String,
+    noText: String,
+    onYes: () -> Unit,
+    onNo: () -> Unit,
+) {
+    val colors = Thyself.colors
+    val scroll = remember { ScrollState(0) }
+    Box(
+        Modifier
+            .fillMaxSize()
+            .background(ScrimColor)
+            .pointerInput(onNo) { detectTapGestures { onNo() } }
+            .windowInsetsPadding(WindowInsets.safeDrawing)
+            .padding(20.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Column(
+            Modifier
+                .widthIn(max = 480.dp)
+                .fillMaxWidth()
+                .clip(PanelShape)
+                .background(colors.surface)
+                .outline(PanelShape, colors.edge, 1.5.dp)
+                .pointerInput(Unit) { detectTapGestures { } }
+                .semantics {
+                    paneTitle = question
+                    isTraversalGroup = true
+                }.verticalScroll(scroll)
+                .padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 6.dp),
+        ) {
+            BasicText(question, style = Thyself.type.heading.copy(color = colors.ink))
+            if (detail != null) {
+                BasicText(
+                    detail,
+                    style = Thyself.type.body.copy(color = colors.quiet),
+                    modifier = Modifier.padding(top = 8.dp),
+                )
+            }
+            ActionButton(noText, onNo, modifier = Modifier.fillMaxWidth().padding(top = 20.dp))
+            ActionButton(yesText, onYes, modifier = Modifier.fillMaxWidth(), style = ActionStyle.Quiet, centred = true)
+        }
+    }
+}
