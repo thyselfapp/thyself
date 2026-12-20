@@ -138,7 +138,7 @@ Bolt 1 copies Drying Day's review policy, REVIEW.md, hooks, subagents, CI, CODEO
   - The database schema and migrations (`.sq`, `.sqm`) and the backup format: a mistake there loses someone's journal.
   - The quoted text from the article and its credit, because what may be quoted is a licence decision.
   - App lock and screen privacy behaviour.
-- **Never covered by a spec, always high:** adding network access in any form (the `INTERNET` permission, a networking library), as well as Drying Day's two: deleting or weakening tests, and loosening a check.
+- **Never covered by a spec, always high:** adding network access in any form (the `INTERNET` permission, a networking library), as well as Drying Day's two: deleting or weakening tests, and loosening a check (a lint rule switched off on one declaration, with its reason beside it, isn't loosening: see the review policy).
 - **REVIEW.md's "Important":** data loss (a lost draft, an import that overwrites, a migration that drops a column), data leaving the device, a crash, a session listed under the wrong date, an export that pairs an answer with the wrong prompt, a new permission, F-Droid breakage, personal content in the repository, and article text beyond the agreed quotes.
 - **`maintainer.py` and the merge gate:** the account names, the gh config directory and the repository change; the list of files that are never low gains the SQLDelight schema and migrations.
 

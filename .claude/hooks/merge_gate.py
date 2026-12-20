@@ -24,6 +24,8 @@ from dataclasses import dataclass, field
 
 MAINTAINER = "frangipanes"
 BOT_GH_CONFIG = "THYSELF_BOT_GH_CONFIG"  # environment variable naming the gh config directory of the agent's account
+# Where it's set when the environment doesn't have it: a session started above the repository doesn't load this file.
+LOCAL_SETTINGS = os.path.join(os.path.dirname(os.path.abspath(__file__)), os.pardir, "settings.local.json")
 AGENT_MARKER = "Approved by the agent"  # any approval starting like this is the agent's
 AGENT_TIERS = ("risk:low", "risk:medium")  # the tiers the agent approves and merges itself
 RULESET_FILE = ".github/rulesets/main.json"
@@ -250,14 +252,27 @@ def decide(action, pr, patterns):
 # GitHub and git ------------------------------------------------------------------------------
 
 
+def bot_gh_config(env):
+    """The agent's gh config directory: from the environment, or else from the ignored local settings."""
+    value = env.get(BOT_GH_CONFIG)
+    if not value:
+        try:
+            with open(LOCAL_SETTINGS) as f:
+                value = json.load(f)["env"][BOT_GH_CONFIG]
+        except (OSError, ValueError, KeyError, TypeError):
+            value = None
+    if not isinstance(value, str) or not value:
+        sys.exit(f"Set {BOT_GH_CONFIG} to the gh config directory of the agent's account, "
+                 f"in the environment or under env in .claude/settings.local.json.")
+    return value
+
+
 def gh(args, cwd, as_maintainer=False, stdin=None):
     env = dict(os.environ)
     if as_maintainer:
         env.pop("GH_CONFIG_DIR", None)
     else:
-        if not env.get(BOT_GH_CONFIG):
-            sys.exit(f"Set {BOT_GH_CONFIG} to the gh config directory of the agent's account.")
-        env["GH_CONFIG_DIR"] = os.path.expanduser(env[BOT_GH_CONFIG])
+        env["GH_CONFIG_DIR"] = os.path.expanduser(bot_gh_config(env))
     out = subprocess.run(["gh", *args], cwd=cwd, env=env, input=stdin, capture_output=True, text=True,
                          timeout=60, check=True)
     return out.stdout
