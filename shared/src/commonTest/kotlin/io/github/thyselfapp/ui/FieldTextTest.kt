@@ -11,7 +11,9 @@ import kotlin.test.assertEquals
 class FieldTextTest {
     private class Field(val caller: () -> String, val onValueChange: (String) -> Unit) {
         var own = TextFieldValue(caller())
-        val shown get() = fieldValue(own, caller())
+
+        /** Drawing it, which also forgets what the caller overruled. */
+        val shown get() = fieldValue(own, caller()).also { own = it }
 
         /** Puts [letter] at the cursor of what's shown, still being composed. */
         fun type(letter: Char) {
@@ -66,6 +68,17 @@ class FieldTextTest {
         assertEquals("ones", field.shown.text)
         rig.flow.addOrSave(rig.w.at)
         assertEquals(listOf("ones", "two"), rig.session.notes.flatMap { it.fragments }.map { it.text })
+    }
+
+    @Test
+    fun aWordAddedAndOpenedAgainIsNoLongerBeingComposed() = test { rig ->
+        rig.begin()
+        val field = Field({ rig.w.listing.text }, { rig.type(it) })
+        "calm".forEach(field::type)
+        rig.flow.addOrSave(rig.w.at)
+        assertEquals("", field.shown.text)
+        rig.flow.editFragment(rig.w.at, rig.ids().single())
+        assertEquals(TextFieldValue("calm", TextRange(4)), field.shown)
     }
 
     @Test

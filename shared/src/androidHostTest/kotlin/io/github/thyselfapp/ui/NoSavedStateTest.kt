@@ -6,19 +6,23 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 /**
- * What the user writes must not reach Android's saved state or another window. The sources of the app
+ * What the user writes must not reach Android's saved state, another window or a log. The sources of the app
  * (the components, every screen, and the activity) may not use what would take it there.
  */
 class NoSavedStateTest {
     private val banned =
         listOf(
-            "rememberSaveable" to Regex("""\brememberSaveable\b"""),
+            "rememberSaveable" to Regex("""\brememberSaveable\w*"""),
+            "rememberSerializable" to Regex("""\brememberSerializable\b"""),
+            "SaveableState" to Regex("""\bSaveableState\w*"""),
+            "a View" to Regex("""\b(AndroidView|EditText|ComposeView)\b"""),
+            "a log" to Regex("""\b(println|print|Log\.\w+|printStackTrace)\s*\("""),
             "rememberTextFieldState" to Regex("""\brememberTextFieldState\b"""),
             "Saver" to Regex("""\b(Saver|listSaver|mapSaver|autoSaver)\b"""),
             "SavedStateHandle" to Regex("""\bSavedStateHandle\b"""),
             "onSaveInstanceState" to Regex("""\bonSaveInstanceState\b"""),
-            "Dialog(" to Regex("""\b\w*Dialog\s*\("""),
-            "Popup(" to Regex("""\b\w*Popup\s*\("""),
+            "Dialog(" to Regex("""\b\w*Dialog\s*[({]"""),
+            "Popup(" to Regex("""\b\w*Popup\s*[({]"""),
         )
 
     private fun root(): File {
@@ -64,7 +68,11 @@ class NoSavedStateTest {
             "SavedStateHandle" to "class A(h: SavedStateHandle)",
             "onSaveInstanceState" to "override fun onSaveInstanceState(b: Bundle) {}",
             "Dialog(" to "Dialog(onDismissRequest = {}) {}",
-            "Popup(" to "Popup(alignment = x) {}",
+            "Popup(" to "Popup { Text(a) }",
+            "rememberSerializable" to "val a = rememberSerializable { b }",
+            "SaveableState" to "val a: SaveableStateHolder = b",
+            "a View" to "AndroidView(factory = { b })",
+            "a log" to "Log.d(tag, text)",
         )
         ) {
             assertEquals(listOf("A.kt uses $rule"), findings("A.kt", sample))

@@ -33,6 +33,7 @@ import androidx.compose.ui.semantics.isTraversalGroup
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.delay
 
 private val PanelShape = RoundedCornerShape(20.dp)
 private val ScrimColor = Color(0x99000000)
@@ -91,7 +92,11 @@ private fun Overlay(
         Modifier
             .fillMaxSize()
             .background(ScrimColor)
-            .pointerInput(Unit) { detectTapGestures { no() } }
+            .pointerInput(Unit) {
+                // The second tap of a double tap on the button that asked isn't an answer.
+                delay(viewConfiguration.doubleTapTimeoutMillis)
+                detectTapGestures { no() }
+            }
             .windowInsetsPadding(WindowInsets.safeDrawing)
             .padding(20.dp),
         contentAlignment = Alignment.Center,

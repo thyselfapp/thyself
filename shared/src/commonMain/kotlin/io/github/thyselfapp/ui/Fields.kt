@@ -13,6 +13,7 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -106,6 +107,9 @@ private fun TextEntry(
     // Kept in memory only, never in Android's saved state.
     var own by remember { mutableStateOf(TextFieldValue(value())) }
     val shown = fieldValue(own, value())
+    // What the caller overruled is forgotten, with its cursor and its composing text. Otherwise it would come
+    // back with the same text later, and the same refused key typed twice wouldn't be drawn again.
+    SideEffect { own = shown }
 
     Column(modifier) {
         BasicText(label, style = type.small.copy(color = colors.quiet), modifier = Modifier.padding(bottom = 6.dp))
