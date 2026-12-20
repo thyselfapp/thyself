@@ -30,7 +30,8 @@ private const val PRESSED_ALPHA = 0.14f
 /**
  * A button. At least 48 dp high and wide. [label] is what a screen reader says when [text] isn't
  * enough ("Remove this word", not "Remove"). A quiet button's text lines up with the edge of what's
- * above it unless it is [centred]. A disabled button is for the page's own background.
+ * above it unless it is [centred], and ends at the edge of what it sits in when it is [atEnd], as Back starts at the
+ * other edge. A disabled button is for the page's own background.
  */
 @Suppress("LongParameterList") // Texts and state come in as parameters.
 @Composable
@@ -42,6 +43,7 @@ fun ActionButton(
     enabled: Boolean = true,
     label: String? = null,
     centred: Boolean = false,
+    atEnd: Boolean = false,
 ) {
     val colors = Thyself.colors
     val interaction = remember { MutableInteractionSource() }
@@ -88,7 +90,11 @@ fun ActionButton(
                 onClick = onClick,
             ).then(if (label != null) Modifier.semantics { contentDescription = label } else Modifier)
             .padding(horizontal = if (filled) 20.dp else 0.dp, vertical = 10.dp),
-        contentAlignment = if (filled || centred) Alignment.Center else Alignment.CenterStart,
+        contentAlignment = when {
+            filled || centred -> Alignment.Center
+            atEnd -> Alignment.CenterEnd
+            else -> Alignment.CenterStart
+        },
     ) {
         BasicText(text, style = Thyself.type.label.copy(color = colors[look.text], textAlign = TextAlign.Center))
     }
