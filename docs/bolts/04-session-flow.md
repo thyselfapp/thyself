@@ -52,7 +52,7 @@ A session is a row of steps, one on screen at a time, with **Back** and **Next**
 - **An empty session is never kept.** Leaving one for the start screen deletes it without asking, and so does finding one when it's read from the file. It's let go of only once it's deleted. If that fails, there's no message of its own: it's still held, so Continue and Delete it (here without asking) are offered, and it's tried again the next time the app starts. So a tap on the wrong mode costs nothing.
 - **How it works:** the three `how_it_works` lines are under the choice of mode, each time. They're short and in nobody's way, so there's nothing to skip or remember (the plan had them once and skippable, and is changed to match). Bolt 7 puts them on the about screen too.
 - **Finish** asks first, because a finished session can't be changed. (If bolt 5 allows editing, it changes this text.) It goes back to the start screen only once `DraftSaver.finish` has worked, with `finished`. An empty session is deleted instead, without asking and without that message.
-- **One thing at a time.** While a question is open, or a start, finish, delete or new file is under way, the fields are read only, though their text can still be selected and copied, the buttons and Back do nothing, and going to the background settles nothing. So no writing can arrive too late to be saved. A tap carries the action, the step and the session its button was drawn for, and does nothing if any of them has changed, so a second quick tap never reaches the next one.
+- **One thing at a time.** While a question is open, or a start, finish, delete or new file is under way, the fields are read only, though their text can still be selected and copied, the buttons and Back do nothing, and going to the background settles nothing. So no writing can arrive too late to be saved. A tap carries the action, the step, the session and the fragment being changed that its button was drawn for, and does nothing if any of them has changed, so a second quick tap never reaches the next one.
 - **The system's back gesture** does what Back does on a step, and closes a question or an edit first if one is open. On the start screen the app doesn't handle it. The handler is `androidx.activity.compose.BackHandler`, which `androidApp` already has, passed into `App`.
 
 ### When something goes wrong
@@ -165,7 +165,7 @@ On the emulators (API 26, 34 and a current one, as far as they're installed), re
 
 ## Protected changes this spec covers
 
-- **Manifest, the activity only:** `android:theme="@style/Theme.Thyself"` and `android:windowSoftInputMode="adjustResize"`. The style is in `androidApp`'s `res/values/themes.xml`, with the platform's `Theme.Material.Light.NoActionBar` as parent, and in `res/values-night/themes.xml`, with `Theme.Material.NoActionBar`.
+- **Manifest, the activity only:** `android:theme="@style/Theme.Thyself"` and `android:windowSoftInputMode="adjustResize"`. The style is in `androidApp`'s `res/values/themes.xml`, with the platform's `Theme.Material.Light.NoActionBar` as parent, and in `res/values-night/themes.xml`, with `Theme.Material.NoActionBar`. Each sets one attribute, `android:windowBackground`, to the app's own background colour, so the start doesn't flash in another one.
 - **No dependency,** no permission, no schema change, and nothing in a build script, the version catalogue or the checksums.
 - The user's words go to the screen and to `thyself.db`, and nowhere else, except where they send selected text themself.
 
