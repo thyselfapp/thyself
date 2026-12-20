@@ -26,7 +26,7 @@ CREATE TABLE session (
 CREATE UNIQUE INDEX oneDraft ON session(finishedAtMillis IS NULL) WHERE finishedAtMillis IS NULL;
 ```
 
-SQLDelight checks this schema when it builds, so a version that can't read the index fails the build. Replacing the index is a schema change, which needs this spec changed first.
+SQLDelight checks this schema against SQLite 3.18 when it builds, so a SQLDelight version that can't read the index fails the build. Replacing the index changes the schema above, so this spec is changed first; before v1.0.0 that needs no migration (see Migrations).
 
 `notes` is everything the user wrote and the text it was written under, as one JSON document:
 
