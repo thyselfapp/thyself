@@ -17,7 +17,9 @@ import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -84,11 +86,12 @@ private fun Overlay(
 ) {
     val colors = Thyself.colors
     val scroll = remember { ScrollState(0) }
+    val no by rememberUpdatedState(onNo)
     Box(
         Modifier
             .fillMaxSize()
             .background(ScrimColor)
-            .pointerInput(onNo) { detectTapGestures { onNo() } }
+            .pointerInput(Unit) { detectTapGestures { no() } }
             .windowInsetsPadding(WindowInsets.safeDrawing)
             .padding(20.dp),
         contentAlignment = Alignment.Center,

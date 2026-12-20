@@ -13,11 +13,9 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.SolidColor
@@ -25,24 +23,21 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
-import kotlinx.coroutines.delay
 
 private val FieldShape = RoundedCornerShape(12.dp)
 private const val WRITING_LINES = 5
 
-/** How long the caller has to answer a change before the field takes it as refused. */
-private const val ANSWER_WAIT_MS = 500L
-
 /**
- * One line of writing, with the keyboard's action key doing [onAction]. The text is [value]; the
- * field keeps the cursor and the keyboard's composing text itself, so they survive the caller
- * handing back the same text. With [readOnly] the text can still be selected and copied.
+ * One line of writing, with the keyboard's action key doing [onAction]. The text is [value],
+ * which must always give the newest text, also right after [onValueChange] (see [latest]). The field
+ * keeps the cursor and the keyboard's composing text itself. With [readOnly] the text can still be selected and copied.
  */
 @Suppress("LongParameterList") // Texts and state come in as parameters.
 @Composable
 fun WordField(
-    value: String,
+    value: () -> String,
     onValueChange: (String) -> Unit,
     label: String,
     modifier: Modifier = Modifier,
@@ -70,7 +65,7 @@ fun WordField(
 @Suppress("LongParameterList") // Texts and state come in as parameters.
 @Composable
 fun WritingField(
-    value: String,
+    value: () -> String,
     onValueChange: (String) -> Unit,
     label: String,
     modifier: Modifier = Modifier,
@@ -93,7 +88,7 @@ fun WritingField(
 @Suppress("LongParameterList") // what WordField and WritingField share, passed on as they are.
 @Composable
 private fun TextEntry(
-    value: String,
+    value: () -> String,
     onValueChange: (String) -> Unit,
     label: String,
     modifier: Modifier,
@@ -108,31 +103,17 @@ private fun TextEntry(
     val interaction = remember { MutableInteractionSource() }
     val focused by interaction.collectIsFocusedAsState()
 
-    // See FieldSync: the keyboard's value is kept here, in memory only and never in Android's saved
-    // state, and the caller's text replaces it only when the caller really changed it.
-    val sync = remember { FieldSync(value) }
-    var version by remember { mutableIntStateOf(0) }
-    val latest by rememberUpdatedState(value)
-    // The version is read so that a change made in the keyboard's callback draws again.
-    val shown = remember(version, value) { sync.show(value) }
-    // A report the caller refused never comes back. A moment after the last keystroke, stop waiting for it.
-    LaunchedEffect(version) {
-        if (sync.waiting) {
-            val edits = sync.edits
-            delay(ANSWER_WAIT_MS)
-            sync.giveUp(latest, edits)
-            version++
-        }
-    }
+    // Kept in memory only, never in Android's saved state.
+    var own by remember { mutableStateOf(TextFieldValue(value())) }
+    val shown = fieldValue(own, value())
 
     Column(modifier) {
         BasicText(label, style = type.small.copy(color = colors.quiet), modifier = Modifier.padding(bottom = 6.dp))
         BasicTextField(
             value = shown,
             onValueChange = {
-                val report = sync.edit(it)
-                version++
-                if (report != null) onValueChange(report)
+                own = it
+                if (it.text != value()) onValueChange(it.text)
             },
             modifier = Modifier.fillMaxWidth().focusAllowed().semantics { contentDescription = label },
             readOnly = readOnly,
