@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Compose Multiplatform resources do not read strings the way Android does: a backslash and a quote mark
+    are kept as written, only \n, \t, \uXXXX and \\ are unescaped. So apostrophes and quotes are written plain,
+    and an ampersand as &amp;. Keep each string on one line: its white space is kept too.
+-->
+<resources>
+    <!-- Quoted from The School of Life: the questions, hints, prompts and headings. -->
+    <string name="question_anxious">What am I presently anxious about?</string>
+    <string name="question_upset">What am I presently upset about?</string>
+    <string name="question_excited">What am I presently excited about?</string>
+
+    <string-array name="hints_anxious">
+        <item>Work</item>
+        <item>Relationships</item>
+        <item>Children/Parents</item>
+        <item>Health</item>
+        <item>Money</item>
+        <item>Things I have to do</item>
+    </string-array>
+    <string-array name="hints_upset">
+        <item>How have others hurt you?</item>
+        <item>What are you sad, distressed, nostalgic, wounded about?</item>
+    </string-array>
+    <string-array name="hints_excited">
+        <item>Moments of envy.</item>
+        <item>Day dreams.</item>
+        <item>How nice someone or something was.</item>
+    </string-array>
+
+    <string name="anxious_steps">What steps do you need to take?</string>
+    <string name="anxious_others">What do others need to do?</string>
+    <string name="anxious_when">What needs to happen when?</string>
+    <string name="anxious_feeling">Describe the feeling in more detail.</string>
+    <string name="anxious_points_to">What do you feel it points to?</string>
+    <string name="anxious_dangers">What are the real dangers?</string>
+    <string name="anxious_ok">How might I still be OK, even if it all fell apart?</string>
+    <string name="upset_bothers">What is it about these things that bothers you? Go into as much detail as possible.</string>
+    <string name="upset_friend">If this had happened to a friend, how would you advise them? What might you say?</string>
+    <string name="excited_describe">Describe your excitement as if to a sympathetic, interested friend.</string>
+    <string name="excited_missing">This exciting thing holds a clue to what is missing in your life; what might be missing?</string>
+    <string name="excited_talk">If this thing could talk, what might it tell me?</string>
+    <string name="excited_change">If this thing could try to change my life, what changes might it advise?</string>
+    <string name="excited_like_this">If other parts of my life were more like this, what might they be like?</string>
+
+    <string name="anxious_practical">Practical</string>
+    <string name="anxious_emotional">Emotional</string>
+
+    <!-- The credit to The School of Life, at the foot of every export and on the about screen. -->
+    <string name="credit">Questions and prompts quoted, with small changes, from "Philosophical Meditation" by The School of Life, https://www.theschooloflife.com/thebookoflife/philosophical-meditation-2/</string>
+
+    <!-- Written for this project. -->
+    <string name="anxious_worst_case">The worst case</string>
+    <string name="fragments_help">Just list them. A word or a name is enough, and nothing needs solving yet.</string>
+    <string name="fragments_help_upset">Assume something did upset you, even if nothing comes to mind. Small things count.</string>
+    <string name="unpack_help">Pick the one or two that matter most. Skip any prompt that doesn't help.</string>
+    <string name="unpack_help_short">Pick the one that matters most, from any of the three questions.</string>
+    <string name="comes_to_anxious">What it comes to: a few steps, or a fear that's now a known size.</string>
+    <string name="comes_to_upset">What it comes to: what actually hurt.</string>
+    <string name="comes_to_excited">What it comes to: something you'd like more of.</string>
+    <string name="how_it_works_1">Three questions, in order: what you're anxious, upset and excited about.</string>
+    <string name="how_it_works_2">For each one, first write down whatever comes up, in a word or two. Then pick one or two of those and work through a few prompts.</string>
+    <string name="how_it_works_3">Expect it to be messy. You can skip prompts, stop whenever you like and finish later.</string>
+</resources>
