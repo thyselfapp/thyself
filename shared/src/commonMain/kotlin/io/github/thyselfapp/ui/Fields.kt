@@ -110,34 +110,39 @@ private fun TextEntry(
     // back with the same text later, and the same refused key typed twice wouldn't be drawn again.
     SideEffect { own = shown }
 
-    // The label is the text just above the field, which a screen reader reads first. It isn't a content description
-    // on the field: that sits on a node of its own beside the field, and Android advises against one on an editable
-    // field, where it can stand in for what was typed.
-    Column(modifier) {
-        BasicText(label, style = type.small.copy(color = colors.quiet), modifier = Modifier.padding(bottom = 6.dp))
-        BasicTextField(
-            value = shown,
-            onValueChange = {
-                val edit = fieldEdit(own, it, value())
-                own = edit.own
-                edit.report?.let(onValueChange)
-            },
-            modifier = Modifier.fillMaxWidth().focusAllowed(),
-            readOnly = readOnly,
-            textStyle = type.body.copy(color = colors.ink),
-            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = imeAction),
-            keyboardActions = KeyboardActions(onAny = { onAction() }),
-            singleLine = singleLine,
-            minLines = minLines,
-            interactionSource = interaction,
-            cursorBrush = SolidColor(colors.accent),
-            decorationBox = { inner ->
-                val edge =
-                    when {
-                        focused -> colors.accent
-                        readOnly -> colors.disabledEdge
-                        else -> colors.edge
-                    }
+    // The label is drawn inside the field's own decoration, so it is part of the field's node for a screen reader: one
+    // stop, with the label as a child of it, and the text typed is still the node's text. A content description on the
+    // field would sit on a node of its own beside it, and Android advises against one on an editable field, where it
+    // can stand in for what was typed.
+    BasicTextField(
+        value = shown,
+        onValueChange = {
+            val edit = fieldEdit(own, it, value())
+            own = edit.own
+            edit.report?.let(onValueChange)
+        },
+        modifier = modifier.fillMaxWidth().focusAllowed(),
+        readOnly = readOnly,
+        textStyle = type.body.copy(color = colors.ink),
+        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = imeAction),
+        keyboardActions = KeyboardActions(onAny = { onAction() }),
+        singleLine = singleLine,
+        minLines = minLines,
+        interactionSource = interaction,
+        cursorBrush = SolidColor(colors.accent),
+        decorationBox = { inner ->
+            val edge =
+                when {
+                    focused -> colors.accent
+                    readOnly -> colors.disabledEdge
+                    else -> colors.edge
+                }
+            Column {
+                BasicText(
+                    label,
+                    style = type.small.copy(color = colors.quiet),
+                    modifier = Modifier.padding(bottom = 6.dp),
+                )
                 Box(
                     Modifier
                         .fillMaxWidth()
@@ -145,7 +150,7 @@ private fun TextEntry(
                         .outline(FieldShape, edge, if (focused) 2.5.dp else 1.5.dp)
                         .padding(horizontal = 14.dp, vertical = 12.dp),
                 ) { inner() }
-            },
-        )
-    }
+            }
+        },
+    )
 }
