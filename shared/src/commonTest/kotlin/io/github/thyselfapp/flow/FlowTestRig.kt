@@ -24,6 +24,12 @@ val practiceTexts = PracticeTexts(texts, Prompt.entries.associateWith { "Shown $
 internal class FakeFlowStorage : FlowStorage {
     var disk: Session? = null
     var unreadable: String? = null
+
+    /** Everything but setAside fails with DAMAGED until the file is set aside. */
+    var damaged = false
+    var asides = 0
+    val saves = mutableListOf<Session>()
+    val starts = mutableListOf<Session>()
     val calls = mutableListOf<String>()
     private val failures = mutableMapOf<String, Throwable>()
     private val gates = mutableMapOf<String, CompletableDeferred<Unit>>()
@@ -45,6 +51,7 @@ internal class FakeFlowStorage : FlowStorage {
         val failing = failures[name]
         gates[name]?.await()
         failing?.let { throw it }
+        if (damaged && name != "setAside") throw StorageException(Kind.DAMAGED)
         return body()
     }
 
@@ -55,11 +62,19 @@ internal class FakeFlowStorage : FlowStorage {
     override suspend fun start(session: Session) = op("start") {
         if (disk != null && disk?.finishedAt == null) throw StorageException(Kind.DRAFT_EXISTS)
         disk = session
+        starts += session
     }
 
     override suspend fun save(session: Session) = op("save") {
         if (disk?.id != session.id || disk?.finishedAt != null) throw StorageException(Kind.GONE)
         disk = session
+        saves += session
+    }
+
+    override suspend fun setAside() = op("setAside") {
+        damaged = false
+        asides++
+        disk = null
     }
 
     override suspend fun delete(id: String) = op("delete") {

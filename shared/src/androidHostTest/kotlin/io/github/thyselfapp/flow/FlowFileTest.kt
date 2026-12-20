@@ -16,9 +16,11 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import kotlinx.datetime.UtcOffset
+import java.io.File
 import kotlin.concurrent.thread
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -26,6 +28,11 @@ private const val TIMEOUT_MILLIS = 10_000L
 private const val POLL_MILLIS = 5L
 private const val CHANGES = 300
 private const val FRAGMENTS = 4
+
+// Of an SQLite file: the first page ends here, and a byte of the change counter in its header.
+private const val FIRST_PAGE = 4096
+private const val CHANGE_COUNTER = 27
+private const val DAMAGE: Byte = 0x7f
 private val offset = UtcOffset(hours = 2)
 
 private fun SessionFlow.writing() = checkNotNull(state.value.writing)
@@ -38,6 +45,32 @@ private fun SessionFlow.typeAndAdd(text: String) {
 
 private fun io.github.thyselfapp.session.Session.fragments() = notes.first().fragments
 
+private fun SessionFlow.waitFor(what: String = "state", until: (FlowState) -> Boolean) = runBlocking {
+    withTimeout(TIMEOUT_MILLIS) { state.first(until) }.also { assertTrue(until(it), what) }
+}
+
+private fun eventually(check: () -> Boolean) = runBlocking {
+    withTimeout(TIMEOUT_MILLIS) {
+        while (!check()) delay(POLL_MILLIS)
+    }
+}
+
+private fun SessionFlow.opened(): SessionFlow {
+    load()
+    waitFor { it.screen == Screen.START }
+    return this
+}
+
+private fun SessionFlow.started(mode: Mode = Mode.FULL): SessionFlow {
+    opened().start(mode)
+    waitFor { it.screen == Screen.WRITING }
+    return this
+}
+
+private fun SessionFlow.reply(yes: Boolean = true) = reply(checkNotNull(state.value.ask), yes)
+
+private fun FlowState.saveSettled() = writing?.session?.fragments()?.size == 1 && message == null
+
 /** [SessionFlow] on a real file. A new flow on the same file is the app after being killed. */
 class FlowFileTest : StoreTest() {
     private val prompts = Prompt.entries.associateWith { "Shown ${it.id}" }
@@ -48,22 +81,6 @@ class FlowFileTest : StoreTest() {
     private fun flow(): SessionFlow = SessionFlow(store(), {
         t0
     }, { offset }, PracticeTexts(texts, prompts), scope)
-
-    private fun SessionFlow.waitFor(what: String = "state", until: (FlowState) -> Boolean) = runBlocking {
-        withTimeout(TIMEOUT_MILLIS) { state.first(until) }.also { assertTrue(until(it), what) }
-    }
-
-    private fun eventually(check: () -> Boolean) = runBlocking {
-        withTimeout(TIMEOUT_MILLIS) {
-            while (!check()) delay(POLL_MILLIS)
-        }
-    }
-
-    private fun SessionFlow.opened(): SessionFlow {
-        load()
-        waitFor { it.screen == Screen.START }
-        return this
-    }
 
     @org.junit.After
     fun stop() = scope.cancel()
@@ -142,5 +159,48 @@ class FlowFileTest : StoreTest() {
         assertEquals("answer 0-${CHANGES - 1}", final.fragments()[0].answers.single().text)
         assertEquals("closing 1-${CHANGES - 1}", final.fragments()[1].comesTo)
         eventually { (run { store().draft() } as? Draft.Open)?.session == final }
+    }
+
+    @Test
+    fun finishingWritesTheFinishedSessionAndTheNextStartIsFresh() {
+        val flow = flow().started()
+        flow.typeAndAdd("an invented worry")
+        val id = flow.writing().session.id
+        flow.finish(flow.writing().at)
+        flow.reply()
+        flow.waitFor { it.screen == Screen.START && it.underway == null }
+        assertEquals(Message.FINISHED, flow.state.value.message)
+        assertNull(run { store().draft() })
+        val finished = run { store().session(id) }
+        assertNotNull(finished?.finishedAt)
+        assertEquals("an invented worry", checkNotNull(finished).fragments().single().text)
+    }
+
+    // Later pages are overwritten and the change counter is bumped, so the open connection looks again.
+    private fun damageTheFile() {
+        val bytes = file.readBytes()
+        for (i in FIRST_PAGE until bytes.size) bytes[i] = DAMAGE
+        bytes[CHANGE_COUNTER] = (bytes[CHANGE_COUNTER] + 1).toByte()
+        file.writeBytes(bytes)
+    }
+
+    @Test
+    fun aFileDamagedInTheMiddleOfASessionIsReplacedAndTheSessionGoesOn() {
+        val flow = flow().started()
+        flow.typeAndAdd("an invented worry")
+        flow.waitFor { it.saveSettled() }
+        damageTheFile()
+        flow.typeAndAdd("a second thing")
+        flow.waitFor { it.message == Message.DAMAGED_OPEN }
+        val onScreen = flow.writing().session
+        flow.startNewFile(onScreen.id)
+        flow.reply()
+        flow.waitFor { it.underway == null && it.message == null }
+        assertEquals(onScreen, (run { store().draft() } as Draft.Open).session)
+        assertTrue(File(dir, "thyself.db.damaged-1").exists())
+        flow.typeAndAdd("a third thing")
+        val last = flow.writing().session
+        eventually { (run { store().draft() } as? Draft.Open)?.session == last }
+        assertEquals(listOf("an invented worry", "a second thing", "a third thing"), last.fragments().map { it.text })
     }
 }

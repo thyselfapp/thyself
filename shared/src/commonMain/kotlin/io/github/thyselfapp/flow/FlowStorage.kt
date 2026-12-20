@@ -10,6 +10,8 @@ internal interface FlowStorage : DraftStorage {
     suspend fun draft(): Draft?
 
     suspend fun start(session: Session)
+
+    suspend fun setAside()
 }
 
 internal fun SessionStore.forFlow(): FlowStorage {
@@ -20,6 +22,8 @@ internal fun SessionStore.forFlow(): FlowStorage {
         override suspend fun start(session: Session) {
             store.start(session)
         }
+
+        override suspend fun setAside() = store.setAside()
 
         override suspend fun save(session: Session) {
             store.save(session)
