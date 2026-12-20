@@ -130,22 +130,26 @@ data class FlowState(
     val canStart get() = screen == Screen.START && writing == null && unreadableDraft == null && !readFailed &&
         file == null && underway == null
 
+    /** An empty session has nothing to lose, so nothing is said about saving it. */
+    private val hasSomething get() = writing?.session?.isEmpty() == false
+
     val message: Message?
         get() = when {
-            file == Kind.DAMAGED && writing?.session?.isEmpty() == false -> Message.DAMAGED_OPEN
+            file == Kind.DAMAGED && hasSomething -> Message.DAMAGED_OPEN
 
             file == Kind.DAMAGED -> Message.DAMAGED
 
             file == Kind.NEWER -> Message.NEWER
 
-            missing != null -> notSaved(missing)
+            missing != null && hasSomething -> notSaved(missing)
 
             failed == Failure.Finish -> Message.CANNOT_FINISH
 
-            // Before the save, because DraftSaver says Failed after a delete that failed too.
+            // What the user just asked for comes before the save.
             failed is Failure.Delete -> Message.CANNOT_DELETE
 
-            saveFailed != null -> notSaved(saveFailed)
+            // Not while a finish or a delete is under way: DraftSaver says Failed for those too.
+            saveFailed != null && hasSomething && underway == null -> notSaved(saveFailed)
 
             failed is Failure.Start -> Message.CANNOT_START
 

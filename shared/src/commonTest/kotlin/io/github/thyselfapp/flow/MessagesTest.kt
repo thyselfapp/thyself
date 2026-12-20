@@ -5,6 +5,12 @@ import io.github.thyselfapp.session.Question
 import io.github.thyselfapp.session.newSession
 import io.github.thyselfapp.session.withFragment
 import io.github.thyselfapp.storage.StorageException.Kind
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -167,6 +173,82 @@ class MessagesTest {
         assertEquals(Message.DRAFT_UNREADABLE, rig.state.message)
     }
 
+    /** Every message shown while [body] runs, however short. */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private fun TestScope.shown(rig: Rig, body: () -> Unit): List<Message> {
+        val seen = mutableListOf<Message>()
+        val following = launch(UnconfinedTestDispatcher(testScheduler)) {
+            rig.flow.state.map { it.message }.distinctUntilChanged().collect { m -> m?.let { seen += it } }
+        }
+        body()
+        rig.settle()
+        following.cancel()
+        return seen
+    }
+
+    @Test
+    fun aFailedFinishOrDeleteNeverSaysTheWritingIsntSavedEvenForAMoment() = test { rig ->
+        rig.writing()
+        rig.settle()
+        rig.storage.fail("save", Kind.OTHER)
+        val finish = shown(rig) {
+            rig.finish()
+            rig.flow.reply(rig.state.ask!!, yes = true)
+        }
+        assertEquals(listOf(Message.CANNOT_FINISH), finish)
+        rig.storage.fail("save", null)
+        assertEquals(listOf(Message.CANNOT_FINISH), shown(rig) { rig.add("more") })
+        rig.storage.fail("delete", Kind.OTHER)
+        rig.flow.back(rig.w.at)
+        while (rig.state.screen == Screen.WRITING) rig.flow.back(rig.w.at)
+        val delete = shown(rig) {
+            rig.flow.deleteDraft(rig.session.id)
+            rig.flow.reply(rig.state.ask!!, yes = true)
+        }
+        assertEquals(listOf(Message.CANNOT_DELETE), delete)
+    }
+
+    @Test
+    fun anEmptySessionThatCantBeDeletedSaysNothingEvenForAMoment() = test { rig ->
+        rig.begin()
+        rig.storage.fail("delete", Kind.OTHER)
+        assertEquals(emptyList(), shown(rig) { rig.flow.back(rig.w.at) })
+        val other = Rig(this)
+        other.storage.disk = rig.session
+        other.storage.fail("delete", Kind.OTHER)
+        assertEquals(emptyList(), shown(other) { other.flow.load() })
+    }
+
+    @Test
+    fun writingThatIsntSavedIsStillSaidAfterAFailedFinishGoes() = test { rig ->
+        rig.writing()
+        rig.storage.fail("save", Kind.FULL)
+        rig.settle()
+        rig.finish()
+        rig.flow.reply(rig.state.ask!!, yes = true)
+        rig.settle()
+        assertEquals(Message.CANNOT_FINISH, rig.state.message)
+        rig.add("more")
+        rig.settle()
+        assertEquals(Message.NOT_SAVED_FULL, rig.state.message)
+    }
+
+    @Test
+    fun nothingIsSaidAboutAMissingSessionOnceThereIsNothingInIt() = test { rig ->
+        rig.begin()
+        rig.storage.disk = null
+        rig.add("one")
+        rig.settle()
+        assertEquals(Message.NOT_SAVED, rig.state.message)
+        rig.flow.editFragment(rig.w.at, rig.ids().single())
+        rig.flow.removeEdited(rig.w.at)
+        rig.settle()
+        assertEquals(null, rig.state.message)
+        rig.flow.back(rig.w.at)
+        rig.settle()
+        assertTrue(rig.state.canStart)
+    }
+
     @Test
     fun theFirstRowThatHoldsIsShown() = test { rig ->
         rig.writing()
@@ -174,7 +256,7 @@ class MessagesTest {
         rig.add("two")
         rig.settle()
         assertEquals(Message.NOT_SAVED_FULL, rig.state.message)
-        rig.flow.finish(rig.w.at)
+        rig.finish()
         rig.flow.reply(rig.state.ask!!, yes = true)
         rig.settle()
         assertEquals(Message.CANNOT_FINISH, rig.state.message) // Before the save's.

@@ -7,6 +7,7 @@ import io.github.thyselfapp.session.Question
 import io.github.thyselfapp.session.newSession
 import io.github.thyselfapp.session.withFragment
 import io.github.thyselfapp.storage.StorageException.Kind
+import kotlinx.datetime.LocalDate
 import kotlinx.datetime.UtcOffset
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -106,7 +107,7 @@ class GuardsTest {
         rig.storage.fail("save", null)
         rig.flow.addOrSave(rig.w.at) // Nothing typed, nothing to add: the held session is the one on screen.
         assertEquals(id, rig.session.id)
-        assertEquals(0, rig.storage.calls.count { it == "draft" } - 1)
+        assertEquals(1, rig.storage.calls.count { it == "draft" })
     }
 
     @Test
@@ -154,6 +155,20 @@ class GuardsTest {
         rig.load()
         assertEquals(Screen.START, rig.state.screen)
         assertEquals(rig.storage.disk, rig.state.writing?.session)
+        assertEquals(LocalDate(2026, 12, 8), rig.session.date)
+    }
+
+    @Test
+    fun aFinishDrawnBeforeItTurnedIntoNextDoesNothing() = test { rig ->
+        rig.begin()
+        repeat(2) { rig.flow.next(rig.w.at) }
+        val at = rig.w.at
+        assertTrue(rig.w.isLast)
+        rig.add("one") // Now there's something to unpack.
+        assertFalse(rig.w.isLast)
+        rig.flow.finish(at)
+        assertNull(rig.state.ask)
+        assertEquals(at, rig.w.at)
     }
 
     @Test

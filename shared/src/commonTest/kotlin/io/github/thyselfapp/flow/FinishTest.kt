@@ -20,7 +20,7 @@ class FinishTest {
     fun finishingAsksFirstAndNoChangesNothing() = test { rig ->
         rig.withOneFragment()
         val saved = rig.storage.disk
-        rig.flow.finish(rig.w.at)
+        rig.finish()
         val ask = rig.state.ask
         assertEquals(Ask.FinishSession(rig.w.at), ask)
         rig.flow.reply(ask!!, yes = false)
@@ -34,7 +34,7 @@ class FinishTest {
     @Test
     fun yesFinishesAndGoesToTheStartScreenOnlyOnceItHasWorked() = test { rig ->
         rig.withOneFragment()
-        rig.flow.finish(rig.w.at)
+        rig.finish()
         rig.storage.hold("save")
         rig.flow.reply(rig.state.ask!!, yes = true)
         rig.settle()
@@ -45,7 +45,6 @@ class FinishTest {
         assertEquals(Screen.START, rig.state.screen)
         assertNull(rig.state.writing)
         assertEquals(Message.FINISHED, rig.state.message)
-        assertEquals(rig.storage.disk?.finishedAt, rig.storage.disk?.finishedAt?.let { it })
         assertNotNull(rig.storage.disk?.finishedAt)
         assertTrue(rig.state.canStart)
     }
@@ -53,7 +52,7 @@ class FinishTest {
     @Test
     fun theFinishedMessageGoesWhenAnotherSessionStarts() = test { rig ->
         rig.withOneFragment()
-        rig.flow.finish(rig.w.at)
+        rig.finish()
         rig.flow.reply(rig.state.ask!!, yes = true)
         rig.settle()
         rig.flow.start(io.github.thyselfapp.session.Mode.SHORT)
@@ -64,8 +63,9 @@ class FinishTest {
     @Test
     fun theFieldIsSettledBeforeTheQuestionSoOneWordIsKept() = test { rig ->
         rig.withOneFragment()
+        while (!rig.w.isLast) rig.flow.next(rig.w.at)
         rig.type("second word")
-        rig.flow.finish(rig.w.at)
+        rig.finish()
         assertEquals(2, rig.ids().size)
         rig.flow.reply(rig.state.ask!!, yes = true)
         rig.settle()
@@ -75,7 +75,7 @@ class FinishTest {
     @Test
     fun anEmptySessionIsDeletedInsteadWithoutAQuestionOrAMessage() = test { rig ->
         rig.begin()
-        rig.flow.finish(rig.w.at)
+        rig.finish()
         assertNull(rig.state.ask)
         rig.settle()
         assertNull(rig.storage.disk)
@@ -86,7 +86,7 @@ class FinishTest {
     @Test
     fun whileFinishingNothingBehindItChangesAndASecondTapIsIgnored() = test { rig ->
         rig.withOneFragment()
-        rig.flow.finish(rig.w.at)
+        rig.finish()
         val ask = rig.state.ask!!
         rig.storage.hold("save")
         rig.flow.reply(ask, yes = true)
@@ -95,7 +95,7 @@ class FinishTest {
         rig.flow.listingTextChanged(rig.w.at, "late")
         rig.flow.next(rig.w.at)
         rig.flow.back(rig.w.at)
-        rig.flow.finish(rig.w.at)
+        rig.finish()
         rig.flow.appBackgrounded()
         assertEquals(before, rig.state)
         rig.storage.release("save")
@@ -113,7 +113,7 @@ class FinishTest {
     fun aFailedFinishKeepsEverythingSaysSoAndTryAgainFinishes() = test { rig ->
         rig.withOneFragment()
         rig.storage.fail("save", Kind.OTHER)
-        rig.flow.finish(rig.w.at)
+        rig.finish()
         rig.flow.reply(rig.state.ask!!, yes = true)
         rig.settle()
         assertEquals(Screen.WRITING, rig.state.screen)
@@ -130,7 +130,7 @@ class FinishTest {
     fun theFinishMessageGoesOnAnyChangeAndThenTheStatusIsAboutSavingOnly() = test { rig ->
         rig.withOneFragment()
         rig.storage.fail("save", Kind.OTHER)
-        rig.flow.finish(rig.w.at)
+        rig.finish()
         rig.flow.reply(rig.state.ask!!, yes = true)
         rig.settle()
         assertEquals(Message.CANNOT_FINISH, rig.state.message)
@@ -146,7 +146,7 @@ class FinishTest {
     fun theFinishMessageGoesOnLeavingTheStepToo() = test { rig ->
         rig.withOneFragment()
         rig.storage.fail("save", Kind.FULL)
-        rig.flow.finish(rig.w.at)
+        rig.finish()
         rig.flow.reply(rig.state.ask!!, yes = true)
         rig.settle()
         rig.add("more")
@@ -159,7 +159,7 @@ class FinishTest {
     fun aFinishThatFindsTheSessionGoneIsPutBackAndThenFinishedAgain() = test { rig ->
         rig.withOneFragment()
         rig.storage.disk = null
-        rig.flow.finish(rig.w.at)
+        rig.finish()
         rig.flow.reply(rig.state.ask!!, yes = true)
         rig.settle()
         assertEquals(Message.NOT_SAVED, rig.state.message)
@@ -169,7 +169,7 @@ class FinishTest {
         assertNull(rig.state.message)
         assertEquals(rig.session, rig.storage.disk)
         assertNull(rig.storage.disk?.finishedAt)
-        rig.flow.finish(rig.w.at)
+        rig.finish()
         rig.flow.reply(rig.state.ask!!, yes = true)
         rig.settle()
         assertNotNull(rig.storage.disk?.finishedAt)
@@ -182,7 +182,7 @@ class FinishTest {
         rig.flow.next(rig.w.at)
         rig.flow.toggleChosen(rig.w.at, id)
         rig.flow.answer(rig.w.at, id, Prompt.ANXIOUS_STEPS, "first step")
-        rig.flow.finish(rig.w.at)
+        rig.finish()
         rig.flow.reply(rig.state.ask!!, yes = true)
         rig.settle()
         assertEquals("first step", rig.storage.disk!!.notes.first().fragments.single().answers.single().text)

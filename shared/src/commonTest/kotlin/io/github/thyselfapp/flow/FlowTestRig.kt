@@ -114,6 +114,12 @@ internal class Rig(private val test: TestScope, val storage: FakeFlowStorage = F
         flow.addOrSave(w.at)
     }
 
+    /** Taps Finish where it is, on the last step. */
+    fun finish() {
+        while (!w.isLast) flow.next(w.at)
+        flow.finish(w.at)
+    }
+
     fun ids() = session.notes.flatMap { it.fragments }.map { it.id }
 }
 

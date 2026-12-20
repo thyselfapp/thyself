@@ -166,6 +166,7 @@ class FlowFileTest : StoreTest() {
         val flow = flow().started()
         flow.typeAndAdd("an invented worry")
         val id = flow.writing().session.id
+        while (!flow.writing().isLast) flow.next(flow.writing().at)
         flow.finish(flow.writing().at)
         flow.reply()
         flow.waitFor { it.screen == Screen.START && it.underway == null }

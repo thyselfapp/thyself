@@ -132,9 +132,6 @@ class SessionFlow internal constructor(
             old.held?.stop()
             new.held?.let { h -> h.watch(scope) { saved(h, it) } }
         }
-        // A message about a finish or a delete that's gone, with nothing done: say again what's saved.
-        val gone = old.state.failed.let { it == Failure.Finish || it is Failure.Delete }
-        if (gone && new.state.failed == null && new.state.underway == null) new.held?.saver?.retry()
     }
 
     // Reads the newest each time and looks again afterwards, so that an older version can't be the last one given.
@@ -162,6 +159,10 @@ class SessionFlow internal constructor(
     private fun Throwable?.kind() = (this as? StorageException)?.kind ?: Kind.OTHER
 
     private fun Result<*>.kind() = exceptionOrNull().kind()
+
+    // DraftSaver says Failed after a finish or a delete that failed too. Trying the save again at once, before anyone
+    // is told, leaves its status to be about saving only.
+    private fun <T> Result<T>.orSaveAgain(held: Held?) = onFailure { held?.saver?.retry() }
 
     private suspend fun <T> attempt(work: suspend () -> T) =
         runCatching { work() }.onFailure { if (it is CancellationException) throw it }
@@ -202,7 +203,7 @@ class SessionFlow internal constructor(
         val held = (draft as? Draft.Open)?.let { Held(storage, it.session, scope) }
         // An empty session is let go of only once it's deleted.
         val empty = held != null && (draft as Draft.Open).session.isEmpty()
-        val emptied = empty && attempt { held.saver.discard() }.isSuccess
+        val emptied = empty && attempt { held.saver.discard() }.orSaveAgain(held).isSuccess
         update { c ->
             val open = (draft as? Draft.Open)?.takeUnless { emptied }
             c.copy(held = held.takeUnless { emptied }).with {
@@ -216,8 +217,6 @@ class SessionFlow internal constructor(
                 )
             }
         }
-        // Not said, and not left as Failed: its save is tried again.
-        if (held != null && empty && !emptied) held.saver.retry()
     }
 
     /** Starts a session in [mode], if the start screen offers one. */
@@ -290,7 +289,7 @@ class SessionFlow internal constructor(
     // A silent delete says nothing if it fails: the session stays held, empty, and is tried again when the app starts.
     private suspend fun discard(from: Core, silent: Boolean) {
         val id = checkNotNull(from.state.writing?.session?.id ?: from.state.unreadableDraft)
-        val result = attempt { from.held?.saver?.discard() ?: storage.delete(id) }
+        val result = attempt { from.held?.saver?.discard() ?: storage.delete(id) }.orSaveAgain(from.held)
         update { c ->
             if (c.state.underway != Underway.DELETING) return@update null
             val gone = result.isSuccess
@@ -307,7 +306,6 @@ class SessionFlow internal constructor(
                 if (gone) next else next.noted(result.kind())
             }
         }
-        if (result.isFailure && silent) from.held?.saver?.retry()
     }
 
     /** The app goes to the background, not just turned over. */
@@ -384,7 +382,7 @@ class SessionFlow internal constructor(
 
     private fun finishNow(from: Core) {
         scope.launch {
-            val result = attempt { checkNotNull(from.held).saver.finish(now()) }
+            val result = attempt { checkNotNull(from.held).saver.finish(now()) }.orSaveAgain(from.held)
             update { c ->
                 if (c.state.underway != Underway.FINISHING) return@update null
                 val kind = result.kind()
@@ -421,7 +419,8 @@ class SessionFlow internal constructor(
     /** Finishes the held session, after asking. An empty one is deleted instead, without asking. */
     fun finish(at: At) {
         val done = update { c ->
-            val w = current(c, at)?.settled() ?: return@update null
+            // A Finish drawn before something to unpack turned it into Next is too late.
+            val w = current(c, at)?.takeIf { it.isLast }?.settled() ?: return@update null
             val next = c.with { copy(writing = w, failed = null, finished = false) }
             if (w.session.isEmpty()) {
                 next.with {
@@ -457,12 +456,13 @@ class SessionFlow internal constructor(
     fun startNewFile(sessionId: String?) {
         update { c ->
             val s = c.state
-            val held = s.writing
+            val held = s.writing?.let { if (s.screen == Screen.WRITING) it.settled() else it }
             val here = s.file == Kind.DAMAGED && s.idle && s.screen != Screen.LOADING
             if (!here || held?.session?.id != sessionId) {
                 null
             } else {
-                c.with { copy(ask = Ask.NewFile(sessionId, carries = held?.session?.isEmpty() == false)) }
+                val ask = Ask.NewFile(sessionId, carries = held?.session?.isEmpty() == false)
+                c.with { copy(writing = held, ask = ask) }
             }
         }
     }

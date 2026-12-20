@@ -85,14 +85,14 @@ class NewFileTest {
         rig.add("an invented worry")
         rig.settle()
         rig.storage.damaged = true
-        rig.flow.finish(rig.w.at)
+        rig.finish()
         rig.flow.reply(rig.state.ask!!, yes = true)
         rig.settle()
         assertEquals(Message.DAMAGED_OPEN, rig.state.message)
         rig.chooseNewFile()
         assertNull(rig.storage.disk?.finishedAt)
         assertEquals(rig.session, rig.storage.disk)
-        rig.flow.finish(rig.w.at)
+        rig.finish()
         rig.flow.reply(rig.state.ask!!, yes = true)
         rig.settle()
         assertNotNull(rig.storage.disk?.finishedAt)
@@ -187,14 +187,22 @@ class NewFileTest {
     }
 
     @Test
-    fun aStaleOldWriteCantReachTheNewFile() = test { rig ->
+    fun whatsInTheFieldGoesIntoTheNewFileToo() = test { rig ->
         rig.damaged()
-        val old = rig.session
+        rig.type("still in the field")
+        rig.chooseNewFile()
+        assertTrue(rig.storage.disk!!.notes.flatMap { it.fragments }.any { it.text == "still in the field" })
+    }
+
+    @Test
+    fun onlyNewerVersionsReachTheNewFile() = test { rig ->
+        rig.damaged()
+        val carried = rig.session
+        val before = rig.storage.saves.size
         rig.chooseNewFile()
         rig.add("newer")
         rig.settle()
-        assertEquals(rig.session, rig.storage.saves.last())
-        assertTrue(rig.storage.saves.none { it != rig.session && it.notes.sumOf { n -> n.fragments.size } > 3 })
-        assertEquals(2, old.notes.sumOf { it.fragments.size })
+        assertEquals(carried, rig.storage.starts.last())
+        assertEquals(listOf(rig.session), rig.storage.saves.drop(before))
     }
 }
