@@ -126,7 +126,9 @@ On the JVM, with SQLDelight's JDBC driver on a real file, with `secure_delete` g
 - A document of several pieces, with an emoji where two meet, reads back whole.
 - A marker word that was being saved or read is never in an exception's message or causes.
 
-On the emulators (API 26 and a current one), recorded in the PR because CI has none: the settings are as they should be when read back; the file is in the no-backup directory; a 3 MB answer, not all ASCII, reads back; a damaged file, and one from a newer version, are kept and give the right error; the statements run on Android 8's SQLite; and a session survives the process being killed right after a change, a finish and a discard.
+On an emulator (API 36), recorded in the PR because CI has none: the settings are as they should be when read back; the file is in the no-backup directory; a 3 MB answer, not all ASCII, reads back; a damaged file, and one from a newer version, are kept and give the right error; and a session survives the process being killed right after a change, a finish and a discard.
+
+Nothing runs on Android 8's own SQLite before release. SQLDelight checks the statements against the 3.18 dialect when it builds, which covers their syntax but not how that version behaves. The PRs say so.
 
 ## Protected changes this spec covers
 
