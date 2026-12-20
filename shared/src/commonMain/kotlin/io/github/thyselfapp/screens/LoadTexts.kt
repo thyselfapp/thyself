@@ -1,5 +1,6 @@
 package io.github.thyselfapp.screens
 
+import io.github.thyselfapp.export.ExportText
 import io.github.thyselfapp.flow.PracticeTexts
 import io.github.thyselfapp.session.Prompt
 import io.github.thyselfapp.session.Question
@@ -16,5 +17,31 @@ suspend fun loadPracticeTexts(): PracticeTexts {
     return PracticeTexts(
         questions = Question.entries.associateWith { text("question_${it.name.lowercase()}") },
         prompts = Prompt.entries.associateWith { text(it.id) },
+    )
+}
+
+/** The export's fixed words, read from `export.xml`, and the credit from `practice.xml`. */
+suspend fun loadExportText(): ExportText = exportTextFrom { getString(Res.allStringResources.getValue(it)) }
+
+/** Where each word comes from, apart from where it's read, so a test can read the files itself. */
+internal suspend fun exportTextFrom(text: suspend (key: String) -> String): ExportText {
+    suspend fun word(name: String) = text("export_$name")
+    return ExportText(
+        title = word("title"),
+        dateRange = word("date_range"),
+        startedFull = word("started_full"),
+        startedShort = word("started_short"),
+        notFinished = word("not_finished"),
+        introFull = word("intro_full"),
+        introShort = word("intro_short"),
+        rangeIntro = word("range_intro"),
+        fragments = word("fragments"),
+        nothingWritten = word("nothing_written"),
+        unpacked = word("unpacked"),
+        comesTo = word("comes_to"),
+        sessionsMany = word("sessions_many"),
+        sessionsOne = word("sessions_one"),
+        sessionsNone = word("sessions_none"),
+        credit = text("credit"),
     )
 }
