@@ -8,9 +8,10 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
+private const val PROMPTS_IN_THE_SPEC = 14
+
 // Reads practice.xml from the module directory: on the JVM host the resources reader needs Android's Log.
 // It holds its own copy of every quoted string, so changing one in the file fails it.
-@Suppress("MagicNumber") // Test data: the counts of sections and prompts in the spec.
 class PracticeStringsTest {
     private class Section(val comment: String, val strings: Map<String, String>, val arrays: Map<String, List<String>>)
 
@@ -129,10 +130,11 @@ class PracticeStringsTest {
 
     @Test
     fun theFileHasThreeSectionsEachUnderAComment() {
-        assertEquals(3, sections.size)
-        assertTrue(sections[0].comment.startsWith("Quoted from The School of Life"), sections[0].comment)
-        assertTrue(sections[1].comment.startsWith("The credit"), sections[1].comment)
-        assertTrue(sections[2].comment.startsWith("Written for this project"), sections[2].comment)
+        val starts = listOf("Quoted from The School of Life", "The credit", "Written for this project")
+        assertEquals(starts.size, sections.size)
+        starts.zip(sections).forEach { (start, section) ->
+            assertTrue(section.comment.startsWith(start), section.comment)
+        }
     }
 
     @Test
@@ -149,7 +151,7 @@ class PracticeStringsTest {
             setOf("question_anxious", "question_upset", "question_excited", "anxious_practical", "anxious_emotional")
         val prompts = sections[0].strings.keys.filter { it !in notPrompts }
         assertEquals(promptKeys, prompts)
-        assertEquals(14, prompts.size)
+        assertEquals(PROMPTS_IN_THE_SPEC, prompts.size)
     }
 
     @Test
