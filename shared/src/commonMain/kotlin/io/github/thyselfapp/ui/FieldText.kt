@@ -18,6 +18,22 @@ internal fun fieldValue(own: TextFieldValue, callerText: String): TextFieldValue
     if (own.text == callerText) own else TextFieldValue(callerText, TextRange(callerText.length))
 
 /**
+ * What the field holds after a change from the keyboard, and the text to [report] to the caller, if any.
+ *
+ * A keyboard can change a text the caller has just replaced, before the field is drawn again: pressing Enter adds the
+ * word, and then the keyboard confirms the word it was composing. Reporting that would put the word back in the
+ * cleared field. So a change to anything but the caller's text is dropped, and the field shows the caller's.
+ */
+internal class FieldEdit(val own: TextFieldValue, val report: String?)
+
+internal fun fieldEdit(own: TextFieldValue, new: TextFieldValue, callerText: String): FieldEdit =
+    if (own.text == callerText) {
+        FieldEdit(new, new.text.takeIf { it != callerText })
+    } else {
+        FieldEdit(fieldValue(own, callerText), null)
+    }
+
+/**
  * Gives the value of this flow at the moment it's called, and draws whoever calls it again when the
  * value changes. `collectAsState` alone can be a frame or more behind what was just typed, and a field
  * drawn with the older text would lose letters.

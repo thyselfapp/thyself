@@ -118,8 +118,9 @@ private fun TextEntry(
         BasicTextField(
             value = shown,
             onValueChange = {
-                own = it
-                if (it.text != value()) onValueChange(it.text)
+                val edit = fieldEdit(own, it, value())
+                own = edit.own
+                edit.report?.let(onValueChange)
             },
             modifier = Modifier.fillMaxWidth().focusAllowed(),
             readOnly = readOnly,
