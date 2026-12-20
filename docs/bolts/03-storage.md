@@ -128,7 +128,7 @@ On the JVM, with SQLDelight's JDBC driver on a real file, with `secure_delete` g
 - A document of several pieces, with an emoji where two meet, reads back whole.
 - A marker word that was being saved or read is never in an exception's message or causes.
 
-On an emulator (API 36), recorded in the PR because CI has none: the settings are as they should be when read back; the file is in the no-backup directory; a 3 MB answer, not all ASCII, reads back; a damaged file, and one from a newer version, are kept and give the right error; and a session survives the process being killed right after a change, a finish and a discard.
+On an emulator (API 36), recorded in the PR because CI has none: the settings are as they should be when read back; the file is in the no-backup directory; a 3 MB answer, not all ASCII, reads back; a damaged file, and one from a newer version, are kept and give the right error; and a session survives the process being killed right after a change is reported `Saved`, and right after `finish` and `discard` return.
 
 Nothing runs on Android 8's own SQLite before release. SQLDelight checks the statements against the 3.18 dialect when it builds, which covers their syntax but not how that version behaves. The PRs say so.
 
@@ -137,7 +137,7 @@ Nothing runs on Android 8's own SQLite before release. SQLDelight checks the sta
 - **Schema:** version 1 exactly as above, the shape of `notes` included, and the `.db` copy of it that migrations are checked against.
 - **Dependencies** (Apache-2.0, from Maven Central except where noted), each at the version the PR checks:
   - `app.cash.sqldelight:gradle-plugin` (the `app.cash.sqldelight` plugin), `app.cash.sqldelight:coroutines-extensions`, `app.cash.sqldelight:android-driver`, and, for iOS builds, `app.cash.sqldelight:native-driver`. The Android driver brings `androidx.sqlite:sqlite` and `sqlite-framework` from Google Maven.
-  - `org.jetbrains.kotlinx:kotlinx-serialization-json` and Kotlin's own serialization plugin, `org.jetbrains.kotlin.plugin.serialization` (artifact `org.jetbrains.kotlin:kotlin-serialization`), at the same version as Kotlin, for `notes`. Its plugin marker is on Maven Central, so it needs no Gradle Plugin Portal either.
+  - `org.jetbrains.kotlinx:kotlinx-serialization-json` and Kotlin's own serialization plugin, `org.jetbrains.kotlin.plugin.serialization` (artifact `org.jetbrains.kotlin:kotlin-serialization`), at the same version as Kotlin, for `notes`. Its plugin marker is on Maven Central, so it needs no Gradle Plugin Portal.
   - `org.jetbrains.kotlinx:kotlinx-coroutines-core`, which Compose already brings in, and `org.jetbrains.kotlinx:kotlinx-coroutines-test` for tests.
   - For tests only, `app.cash.sqldelight:sqlite-driver`, which brings `org.xerial:sqlite-jdbc`. It has native libraries and never goes in the APK.
 
