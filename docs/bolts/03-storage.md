@@ -26,7 +26,7 @@ CREATE TABLE session (
 CREATE UNIQUE INDEX oneDraft ON session(finishedAtMillis IS NULL) WHERE finishedAtMillis IS NULL;
 ```
 
-SQLDelight 2.4.1 accepts this index as written. If a later version doesn't, the index is replaced only by another that still allows one unfinished session, and this spec is updated in the same PR.
+SQLDelight checks this schema when it builds, so a version that can't read the index fails the build. Replacing the index is a schema change, which needs this spec changed first.
 
 `notes` is everything the user wrote and the text it was written under, as one JSON document:
 
@@ -123,7 +123,7 @@ On the JVM, with SQLDelight's JDBC driver on a real file, with `secure_delete` g
 - `DraftSaver`, with a store that can be made to fail: fast changes end with the newest saved; a failed write keeps the change and `retry()` saves it; a change that's waiting when `finish` is called is in the finished session, and nothing is written after `Closed`; `finish` and `discard` each fail and then work, with nothing lost between; the caller being cancelled during any of them leaves the saver in a state that matches the file; calling `finish` twice is fine.
 - `setAside()` keeps the damaged file's bytes and the app can save again.
 - Deleting removes the row, and its text is in neither the database file nor its journal.
-- An unreadable session is listed, gives an error, doesn't change and can be deleted, and the others still read: one case for each way of being unreadable.
+- An unreadable session is listed, gives an error, doesn't change and can be deleted, and the others still read: one case for each way of being unreadable. A `save` of an unreadable draft puts it right; one of an unreadable finished session fails with `GONE`.
 - A file that isn't a database, one with a damaged page and one from a newer version give the right kind of error and keep their bytes. An empty file opens as new.
 - A document of several pieces, with an emoji where two meet, reads back whole.
 - A marker word that was being saved or read is never in an exception's message or causes.
@@ -151,7 +151,7 @@ Screens, including what a storage error looks like (bolt 4). Exports (bolt 5). T
 
 - `./gradlew check assembleDebug assembleRelease` passes, and the Kotlin compiles for iOS.
 - The release APK has no native library from this bolt, and its permissions are unchanged.
-- On the emulator, text typed and then left for two seconds is all there after the app is killed and opened again. Text typed in the instant before the kill may be lost.
+- On the emulator, once a change is saved it survives the process being killed, as do a finish and a discard (the emulator checks above).
 
 ## PRs
 
