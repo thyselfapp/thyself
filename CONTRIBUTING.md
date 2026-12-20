@@ -28,7 +28,7 @@ The iOS targets build only with `-Pthyself.ios=true`, on macOS.
 - **The School of Life's text** is limited to the questions and short prompts an approved spec lists,
   with the credit. Everything else the app says is written for this project.
 - **User-facing text** goes in string resources.
-- **Times** are shown in the time zone stored with the session, never the device's current one.
+- **Times** are shown in the UTC offset stored with the session, never the device's current one.
 
 [REVIEW.md](REVIEW.md) has the full list reviewers check.
 

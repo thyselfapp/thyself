@@ -34,7 +34,7 @@ The three questions and the short prompts are quoted from the article, word for 
 | 2 | What am I presently upset about? | How have others hurt you? What are you sad, distressed, nostalgic, wounded about? | What is it about these things that bothers you? Go into as much detail as possible. If this had happened to a friend, how would you advise them? What might you say? |
 | 3 | What am I presently excited about? | Moments of envy. Day dreams. How nice someone or something was. | Describe your excitement as if to a sympathetic, interested friend. This exciting thing holds a clue to what is missing in your life; what might be missing? If this thing could talk, what might it tell me? If this thing could try to change my life, what changes might it advise? If other parts of my life were more like this, what might they be like? |
 
-The exact list, and which prompts the short mode shows, are set in bolt 2's spec. One change from the article: "How might we still be OK" becomes "How might **I** still be OK", since this is one person's notebook. The prompts that say "you" are kept as written. Because one prompt is changed, the credit says the questions and prompts are quoted and adapted, not only quoted.
+The exact list, and which prompts the short mode shows, are set in bolt 2's spec. "The worst case" is our heading, not a quote. One change from the article: "How might we still be OK" becomes "How might **I** still be OK", since this is one person's notebook. The prompts that say "you" are kept as written. Because one prompt is changed, the credit says the questions and prompts are quoted and adapted, not only quoted.
 
 ### Written for this project
 
@@ -46,7 +46,7 @@ Short lines of our own, a sentence or two each, shown where they help and never 
 
 ### What a session holds
 
-- When it started (an instant and the device's time zone then, so it's listed under the date it was started there), its mode, and whether it's finished.
+- When it started (an instant and the device's UTC offset then, so it's listed under the date it was started there), its mode, and whether it's finished.
 - For each question: its fragments in order, and which were chosen to unpack.
 - For each chosen fragment: an answer to each prompt the user filled in, and one closing line, **what it comes to** (steps, the cause, a direction). Empty prompts are fine and aren't exported.
 - **The prompt text as it was shown**, stored beside each answer, so an old session still reads and exports correctly if the wording changes later.
