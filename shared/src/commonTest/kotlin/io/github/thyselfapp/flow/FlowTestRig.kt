@@ -88,7 +88,12 @@ internal class FakeFlowStorage : FlowStorage {
 internal class Rig(private val test: TestScope, val storage: FakeFlowStorage = FakeFlowStorage()) {
     val scope = CoroutineScope(StandardTestDispatcher(test.testScheduler) + SupervisorJob())
     var offset = UtcOffset.ZERO
-    val flow = SessionFlow(storage, { t0 }, { offset }, practiceTexts, scope)
+    var deletions = 0
+    var whenDeleted: () -> Unit = {}
+    val flow = SessionFlow(storage, { t0 }, { offset }, practiceTexts, scope) {
+        deletions++
+        whenDeleted()
+    }
     val state get() = flow.state.value
     val w get() = state.writing!!
     val session get() = w.session

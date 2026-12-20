@@ -87,7 +87,8 @@ private class StateView(private val core: StateFlow<Core>) : StateFlow<FlowState
 
 /**
  * The state of the session screens, and what the user can do. No Compose and no Android. Make one for the process,
- * with a [scope] that outlives every screen. [now] and [offsetAt] are called when a session starts.
+ * with a [scope] that outlives every screen. [now] and [offsetAt] are called when a session starts. [onDeleted] is
+ * called after each delete of the unfinished session that worked, the silent one of an empty session included.
  *
  * Every change is a pure step from one [Core] to the next, applied with compare-and-set, so threads and quick taps
  * meet in one order and none is lost. The saver is told afterwards, with the newest session. A tap carries the [At] it
@@ -100,6 +101,7 @@ class SessionFlow internal constructor(
     private val offsetAt: (Instant) -> UtcOffset,
     private val texts: PracticeTexts,
     private val scope: CoroutineScope,
+    private val onDeleted: () -> Unit = {},
 ) {
     constructor(
         store: SessionStore,
@@ -107,7 +109,8 @@ class SessionFlow internal constructor(
         offsetAt: (Instant) -> UtcOffset,
         texts: PracticeTexts,
         scope: CoroutineScope,
-    ) : this(store.forFlow(), now, offsetAt, texts, scope)
+        onDeleted: () -> Unit = {},
+    ) : this(store.forFlow(), now, offsetAt, texts, scope, onDeleted)
 
     private val core = MutableStateFlow(Core())
 
@@ -208,6 +211,7 @@ class SessionFlow internal constructor(
         val empty = held != null && (draft as Draft.Open).session.isEmpty()
         val deleted = if (empty) attempt { held.saver.discard() }.orSaveAgain(held) else null
         val emptied = deleted?.isSuccess == true
+        if (emptied) tellDeleted()
         update { c ->
             val open = (draft as? Draft.Open)?.takeUnless { emptied }
             c.copy(held = held.takeUnless { emptied }).with {
@@ -217,10 +221,21 @@ class SessionFlow internal constructor(
                     writing = open?.let { writingOf(it.session) },
                     unreadableDraft = (draft as? Draft.Unreadable)?.id,
                     readFailed = read.isFailure,
-                    file = file,
+                    // One found since the read began, by the history, is kept.
+                    file = file ?: this.file,
                 ).let { if (deleted?.isFailure == true) it.noted(deleted.kind()) else it }
             }
         }
+    }
+
+    /** The file is damaged or newer, as the history found it. Whatever is held is left as it is. */
+    fun fileFailed(kind: Kind) {
+        update { c -> c.with { noted(kind) } }
+    }
+
+    // A callback that throws mustn't leave the flow stuck on "deleting".
+    private fun tellDeleted() {
+        runCatching(onDeleted)
     }
 
     /** Starts a session in [mode], if the start screen offers one. */
@@ -294,6 +309,7 @@ class SessionFlow internal constructor(
     private suspend fun discard(from: Core, silent: Boolean) {
         val id = checkNotNull(from.state.writing?.session?.id ?: from.state.unreadableDraft)
         val result = attempt { from.held?.saver?.discard() ?: storage.delete(id) }.orSaveAgain(from.held)
+        if (result.isSuccess) tellDeleted()
         update { c ->
             if (c.state.underway != Underway.DELETING) return@update null
             val gone = result.isSuccess
