@@ -66,8 +66,8 @@ Nothing a user wrote is let go of because of an error. **One message is shown at
 | The file is `NEWER` | `newer` | Nothing to tap |
 | The session isn't in the file | `not_saved`, or `not_saved_full` after `FULL` | Puts it back |
 | The last finish failed, and nothing was changed or left since | `cannot_finish` | Finishes |
-| The last save failed, and none has worked since | `not_saved`, or `not_saved_full` after `FULL` | `DraftSaver.retry` |
 | The last delete failed, and nothing else was done since | `cannot_delete` | Deletes |
+| The last save failed, and none has worked since | `not_saved`, or `not_saved_full` after `FULL` | `DraftSaver.retry` |
 | The last start failed, and nothing else was done since | `cannot_start` | Starts |
 | The draft in the file is `Unreadable` | `draft_unreadable` | **Delete it** instead, which asks first |
 | The file couldn't be opened | `cannot_open` | Opens |
