@@ -18,16 +18,18 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.isTraversalGroup
 import androidx.compose.ui.semantics.paneTitle
@@ -36,6 +38,8 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 
 private val PanelShape = RoundedCornerShape(20.dp)
+private val PanelLine = 1.5.dp
+private val InnerShape = RoundedCornerShape(20.dp - PanelLine)
 private val ScrimColor = Color(0x99000000)
 
 /**
@@ -43,7 +47,9 @@ private val ScrimColor = Color(0x99000000)
  * what's on screen never goes to another one). Tapping outside the box answers no, with [onNo].
  * While it's open the keyboard is closed, focus leaves what's behind, and what's behind has its
  * semantics cleared, so a screen reader and a keyboard can only reach the question.
- * The system's back gesture is the screen's to send to [onNo]. [noText] is the main button.
+ * The system's back gesture is the screen's to send to [onNo], and counts at once. A tap on either button or outside
+ * counts only after the double-tap time, so the second tap of a double tap on what asked can't answer.
+ * [noText] is the main button.
  */
 @Suppress("LongParameterList") // Texts and state come in as parameters.
 @Composable
@@ -88,12 +94,20 @@ private fun Overlay(
     val colors = Thyself.colors
     val scroll = remember { ScrollState(0) }
     val no by rememberUpdatedState(onNo)
+    val yes by rememberUpdatedState(onYes)
+    // The second tap of a double tap on the button that asked isn't an answer, whichever it lands on. So neither
+    // button counts until the double-tap time has passed, as the scrim doesn't. The system's Back answers at once.
+    val doubleTap = LocalViewConfiguration.current.doubleTapTimeoutMillis
+    var ready by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        delay(doubleTap)
+        ready = true
+    }
     Box(
         Modifier
             .fillMaxSize()
             .background(ScrimColor)
             .pointerInput(Unit) {
-                // The second tap of a double tap on the button that asked isn't an answer.
                 delay(viewConfiguration.doubleTapTimeoutMillis)
                 detectTapGestures { no() }
             }
@@ -105,9 +119,11 @@ private fun Overlay(
             Modifier
                 .widthIn(max = 480.dp)
                 .fillMaxWidth()
-                .clip(PanelShape)
-                .background(colors.surface)
-                .outline(PanelShape, colors.edge, 1.5.dp)
+                // The edge is the box's own fill and the surface is laid inside it. Clipping the surface and drawing a
+                // line over it left a light fringe of the surface outside the line, at the corners.
+                .background(colors.edge, PanelShape)
+                .padding(PanelLine)
+                .background(colors.surface, InnerShape)
                 .pointerInput(Unit) { detectTapGestures { } }
                 .semantics {
                     paneTitle = question
@@ -123,8 +139,10 @@ private fun Overlay(
                     modifier = Modifier.padding(top = 8.dp),
                 )
             }
-            ActionButton(noText, onNo, modifier = Modifier.fillMaxWidth().padding(top = 20.dp))
-            ActionButton(yesText, onYes, modifier = Modifier.fillMaxWidth(), style = ActionStyle.Quiet, centred = true)
+            ActionButton(noText, { if (ready) no() }, modifier = Modifier.fillMaxWidth().padding(top = 20.dp))
+            ActionButton(yesText, {
+                if (ready) yes()
+            }, modifier = Modifier.fillMaxWidth(), style = ActionStyle.Quiet, centred = true)
         }
     }
 }
