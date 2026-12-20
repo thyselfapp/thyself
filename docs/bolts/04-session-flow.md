@@ -155,7 +155,7 @@ On the JVM, for `SessionFlow` with a store on a real file and one that can be he
 - The contrast of every listed pair.
 - No screen's source has any of the names ruled out under "Not in saved instance state".
 
-On the emulators (API 26, 34 and a current one, as far as they're installed), recorded in the PR with screenshots of invented content:
+On an emulator (API 36), recorded in the PR with screenshots of invented content:
 
 - A full and a short session from start to finish.
 - Turning the phone, going to the background and being killed, at each kind of step.
