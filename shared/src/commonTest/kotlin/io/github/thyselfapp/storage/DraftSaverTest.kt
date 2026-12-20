@@ -13,6 +13,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
@@ -141,7 +142,8 @@ class DraftSaverTest {
     @Test
     fun theStatusNeverSaysSavedWhileANewerVersionWaits() = test { rig ->
         val seen = mutableListOf<SaveStatus>()
-        val following = launch { rig.saver.status.collect { seen += it } }
+        // Unconfined, so that it sees every value, however short.
+        val following = launch(UnconfinedTestDispatcher(testScheduler)) { rig.saver.status.collect { seen += it } }
         runCurrent()
         rig.storage.hold()
         rig.saver.change(v(1))
@@ -151,7 +153,8 @@ class DraftSaverTest {
         runCurrent()
         rig.saver.finish(t0)
         runCurrent()
-        assertEquals(listOf(SaveStatus.Saved, SaveStatus.Saving, SaveStatus.Saved, SaveStatus.Closed), seen)
+        val saved = listOf(SaveStatus.Saved, SaveStatus.Saving, SaveStatus.Saved)
+        assertEquals(saved + SaveStatus.Saving + SaveStatus.Closed, seen)
         following.cancel()
     }
 
