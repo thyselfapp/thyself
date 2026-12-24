@@ -173,6 +173,7 @@ class ListingTest {
         rig.flow.comesTo(rig.w.at, id, "written")
         rig.flow.back(rig.w.at)
         rig.flow.editFragment(rig.w.at, id)
+        rig.type("one, not saved")
         rig.flow.removeEdited(rig.w.at)
         val ask = rig.state.ask
         assertEquals(Ask.RemoveFragment(rig.w.at, id), ask)
@@ -180,6 +181,8 @@ class ListingTest {
         rig.flow.reply(ask!!, yes = false)
         assertNull(rig.state.ask)
         assertEquals(before, rig.state.writing)
+        assertEquals(ListingField("one, not saved", id), rig.w.listing)
+        assertEquals(listOf("one"), rig.texts())
         rig.flow.removeEdited(rig.w.at)
         rig.flow.reply(rig.state.ask!!, yes = true)
         assertEquals(emptyList(), rig.texts())
