@@ -4,7 +4,7 @@ A daily notebook for philosophical meditation, a practice from [The School of Li
 
 ## Goals
 
-- **A session in one sitting:** one screen per question. Fragments first, entered fast as chips. Then choose one or two and unpack them with that question's prompts. A **full** mode (20 to 30 minutes) and a **short** mode (about 5: one fragment per question, then unpack the one with the most charge).
+- **A session in one sitting:** one step on screen at a time, with a listing step for each question. Fragments first, entered fast as chips. Then choose one or two and unpack them with that question's prompts. A **full** mode (20 to 30 minutes) and a **short** mode (about 5: one fragment per question, then unpack the one with the most charge).
 - **History:** past sessions listed by date and readable in full. An unfinished session is kept and can be resumed.
 - **Export, the main point:** one session or a date range as Markdown, through the Android share sheet or copied to the clipboard. The export carries the questions and prompts beside the answers, so a reader coming to it cold understands the structure.
 - **Backup and restore:** a full backup file, exported and imported by the user, so nothing is lost when the phone changes. It's the only way the data survives a new phone, by design.
@@ -42,7 +42,7 @@ Short lines of our own, a sentence or two each, shown where they help and never 
 
 - **What each question gives you:** a list of steps, or a fear cut down to size; the real cause, not a general resentment; a direction.
 - **The principles:** listing helps before anything is solved. Assume there's an upset, even when you don't feel one (shown when question 2 has no fragments yet). Excitement is information, though easily misread. Expect a mess.
-- A short "how this works" for the first session, skippable and reachable again from the about screen.
+- A short "how this works", three lines under the choice of mode and on the about screen.
 
 ### What a session holds
 
@@ -150,7 +150,7 @@ Bolt 1 copies Drying Day's review policy, REVIEW.md, hooks, subagents, CI, CODEO
 | 1 | Walking skeleton | Project builds, tests, lints and runs a placeholder screen; the no-permissions manifest check; CI; risk-tier machinery; contributor docs |
 | 2 | The practice | Pure shared code: the questions and prompts (quoted, credited) and our own explanations as resources; the session model; full and short mode rules; the Markdown renderer for one session and a range, tested against golden files |
 | 3 | Storage | SQLDelight schema; a repository for sessions; autosave on every change; one unfinished session at a time; delete with `secure_delete`; migration checks in `check` |
-| 4 | Session flow | Start screen (full or short, resume a draft); a screen per question: fragments as chips, choose one or two, unpack with the prompts, what it comes to; finish. Picks the design system |
+| 4 | Session flow | Start screen (full or short, resume a draft); a listing step for each question, with fragments as chips, then unpacking steps: choose one or two, answer the prompts, what it comes to; finish. Picks the design system |
 | 5 | History and export | Sessions by date, read one, delete one; export one or a range through the share sheet or the clipboard, file sharing above the size limit |
 | 6 | Backup and restore | Full backup through the file picker, import that only adds, round-trip tests, reading older format versions; passphrase encryption |
 | 7 | Privacy controls and about | App lock, hiding the app from screenshots and recents, asking the keyboard not to learn, settings and about screens with the credit |
