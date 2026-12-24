@@ -75,3 +75,15 @@ sqldelight {
 compose.resources {
     packageOfResClass = "io.github.thyselfapp.shared.resources"
 }
+
+// Some tests read source files and the app's resources as text. As inputs, a change to one runs the tests again.
+tasks.withType<Test>().configureEach {
+    val sources = fileTree("src") {
+        include("**/*.kt", "**/*.xml")
+        // The schema task writes here, and no test reads it.
+        exclude("commonMain/sqldelight/**")
+    }
+    inputs.files(sources, fileTree("../androidApp/src/main"))
+        .withPropertyName("filesReadByTests")
+        .withPathSensitivity(PathSensitivity.RELATIVE)
+}
