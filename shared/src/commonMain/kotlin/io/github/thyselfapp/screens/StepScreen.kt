@@ -112,16 +112,18 @@ private fun Listing(state: FlowState, writing: Writing, flow: SessionFlow, newes
     val fieldShown = editing != null || writing.session.canAddFragment(question, "x")
 
     ListingHeader(question, notes.text, upsetStart = question == Question.UPSET && notes.fragments.isEmpty())
-    // The field can be out of sight above the fragments, with or without focus, also for the one being changed already.
+    // A tapped fragment's field can be out of sight above the fragments, with or without focus, also when it's being
+    // changed already. Each tap brings it into view once. Nothing else does, such as turning the phone.
     val focus = remember { FocusRequester() }
     val view = remember { BringIntoViewRequester() }
     val keyboard = LocalSoftwareKeyboardController.current
-    var chipTaps by remember { mutableStateOf(0) }
-    LaunchedEffect(editing, chipTaps) {
-        if (editing != null) {
+    var tapped by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(tapped, editing) {
+        if (tapped != null && tapped == editing) {
             focus.requestFocus()
             keyboard?.show()
             view.bringIntoView()
+            tapped = null
         }
     }
     if (fieldShown) {
@@ -137,7 +139,7 @@ private fun Listing(state: FlowState, writing: Writing, flow: SessionFlow, newes
     }
     FragmentChips(notes.fragments) {
         flow.editFragment(at, it)
-        chipTaps++
+        tapped = it
     }
     return fieldShown
 }
