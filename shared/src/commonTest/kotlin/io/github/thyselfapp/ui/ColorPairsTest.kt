@@ -75,7 +75,7 @@ class ColorPairsTest {
                 assertCovered("$what text", look.ink, back, Need.Text)
                 assertCovered("$what mark", look.markInk, back, Need.Text)
                 assertCovered("$what edge", look.edge, back, Need.Edge)
-                assertCovered("$what ring", look.ring, back, Need.Edge)
+                assertCovered("$what ring", look.ring, Shade.Background, Need.Edge)
                 look.tick?.let { assertCovered("$what tick", it, back, Need.Edge) }
             }
         }

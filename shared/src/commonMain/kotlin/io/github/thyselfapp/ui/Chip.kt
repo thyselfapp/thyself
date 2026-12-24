@@ -68,25 +68,15 @@ fun Chip(
     val look = chipLook(enabled, chosen && kind != ChipKind.Action)
     val fill = look.fill
     val tick = look.tick
-    // Keyboard focus draws the edge in the ring's colour and a little thicker.
-    val edge = if (focused) colors[look.ring] else colors[look.edge]
     Row(
         modifier =
         modifier
             .touchTarget()
+            // Outside the edge, as on a button: a change of the edge alone can hardly be seen on a chosen chip.
+            .then(if (focused) Modifier.focusRing(ChipShape, colors[look.ring]) else Modifier)
             .clip(ChipShape)
             .then(if (fill != null) Modifier.background(colors[fill]) else Modifier)
-            .outline(
-                ChipShape,
-                edge,
-                if (focused) {
-                    2.5.dp
-                } else if (fill != null) {
-                    2.dp
-                } else {
-                    1.5.dp
-                },
-            )
+            .outline(ChipShape, colors[look.edge], if (fill != null) 2.dp else 1.5.dp)
             .focusAllowed()
             .chipPress(kind, chosen, interaction, enabled, onClick)
             .semantics {

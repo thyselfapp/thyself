@@ -12,7 +12,10 @@ import androidx.compose.ui.focus.focusProperties
  * `back` is what it's drawn on: the shade of its own fill, or else the page or whatever it sits on.
  */
 
-/** What a chip is drawn with. [fill] is null when it has no fill. [tick] is null when it has no tick. */
+/**
+ * What a chip is drawn with. [fill] is null when it has no fill. [tick] is null when it has no tick. The [ring] shows
+ * keyboard focus, drawn just outside it, on the page.
+ */
 internal class ChipLook(
     val edge: Shade,
     val ink: Shade,

@@ -48,7 +48,8 @@ private val ScrimColor = Color(0x99000000)
  * While it's open the keyboard is closed, focus leaves what's behind, and what's behind has its
  * semantics cleared, so a screen reader and a keyboard can only reach the question.
  * The system's back gesture is the screen's to send to [onNo], and counts at once. A tap on either button or outside
- * counts only after the double-tap time, so the second tap of a double tap on what asked can't answer.
+ * counts only after the double-tap time, so the second tap of a double tap on what asked can't answer. For as long
+ * after it closes, taps are dropped, so the second tap of a double tap on an answer can't reach what was behind.
  * [noText] is the main button.
  */
 @Suppress("LongParameterList") // Texts and state come in as parameters.
@@ -66,10 +67,16 @@ fun AskBox(
 ) {
     val focusManager = LocalFocusManager.current
     val keyboard = LocalSoftwareKeyboardController.current
+    val doubleTap = LocalViewConfiguration.current.doubleTapTimeoutMillis
+    var guarded by remember { mutableStateOf(false) }
     LaunchedEffect(open) {
         if (open) {
+            guarded = true
             focusManager.clearFocus(force = true)
             keyboard?.hide()
+        } else if (guarded) {
+            delay(doubleTap)
+            guarded = false
         }
     }
     Box(modifier.fillMaxSize()) {
@@ -77,6 +84,8 @@ fun AskBox(
         BlockFocus(open) { Box(behind) { content() } }
         if (open) {
             Overlay(question, detail, yesText, noText, onYes, onNo)
+        } else if (guarded) {
+            Box(Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { } })
         }
     }
 }
