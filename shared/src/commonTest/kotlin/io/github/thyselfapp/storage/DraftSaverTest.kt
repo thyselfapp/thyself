@@ -473,7 +473,7 @@ class DraftSaverTest {
     @Test
     fun nothingTheUserWroteIsInATextOrAnException() = test { rig ->
         val s = base.withFragment(Question.ANXIOUS, "marker-word-zq7").first
-        rig.storage.failure = IllegalStateException(s.toString())
+        rig.storage.failure = IllegalStateException(s.notes.first().fragments.first().text)
         rig.saver.change(s)
         runCurrent()
         val e = assertFailsWith<StorageException> { rig.saver.finish(t0) }
