@@ -80,6 +80,20 @@ class StepsTest {
     }
 
     @Test
+    fun theShortSessionPassesOverItsUnpackingStepWithNothingToChooseAndGoesBackFromIt() = test { rig ->
+        rig.begin(Mode.SHORT)
+        assertEquals(listOf(listing(a), listing(u), listing(e)), rig.w.steps)
+        rig.flow.next(rig.w.at)
+        rig.flow.next(rig.w.at)
+        assertTrue(rig.w.isLast)
+        rig.add("one")
+        rig.flow.next(rig.w.at)
+        assertEquals(unpacking(null), rig.w.step)
+        rig.flow.back(rig.w.at)
+        assertEquals(listing(e), rig.w.step)
+    }
+
+    @Test
     fun nextOnTheLastStepDoesNothing() = test { rig ->
         rig.begin()
         rig.flow.next(rig.w.at)
@@ -136,6 +150,7 @@ class StepsTest {
     @Test
     fun aFullDraftOpensAtItsLatestStepWithSomethingInIt() {
         assertEquals(listing(a), newSession().latestStep()) // Never kept, but the rule gives the first.
+        picksUp(newSession().with(a, "x"), listing(a))
         picksUp(newSession().with(u, "x"), listing(u))
         picksUp(newSession().with(e, "x"), listing(e))
         picksUp(newSession().with(a, "x").with(e, "y"), listing(e))
@@ -153,6 +168,7 @@ class StepsTest {
 
     @Test
     fun aShortDraftOpensAtItsLatestStep() {
+        picksUp(newSession(Mode.SHORT).with(a, "x"), listing(a))
         picksUp(newSession(Mode.SHORT).with(u, "x"), listing(u))
         picksUp(newSession(Mode.SHORT).with(a, "x").with(e, "y"), listing(e))
         picksUp(newSession(Mode.SHORT).with(u, "x", chosen = true), unpacking(null))

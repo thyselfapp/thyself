@@ -90,7 +90,7 @@ class GuardsTest {
     }
 
     @Test
-    fun aHeldSessionMeansNoNewOneCanBeStartedAndContinuingUsesTheSameSaver() = test { rig ->
+    fun aHeldSessionMeansNoNewOneCanBeStartedAndContinuingReadsNothingAgain() = test { rig ->
         rig.begin()
         rig.add("one")
         rig.flow.back(rig.w.at)
@@ -149,12 +149,68 @@ class GuardsTest {
     }
 
     @Test
-    fun aSessionFoundInTheFileIsOfferedWithItsStartDay() = test { rig ->
+    fun aSessionFoundInTheFileIsOffered() = test { rig ->
         rig.storage.disk = newSession().withFragment(Question.ANXIOUS, "invented").first
         rig.load()
         assertEquals(Screen.START, rig.state.screen)
         assertEquals(rig.storage.disk, rig.state.writing?.session)
-        assertEquals(rig.session.date, rig.session.date)
+    }
+
+    @Test
+    fun continuingUsesTheSameSaverSoWritesStayOneAtATime() = test { rig ->
+        rig.begin()
+        rig.storage.hold("save")
+        rig.add("one")
+        rig.settle()
+        rig.flow.back(rig.w.at)
+        rig.flow.continueDraft(rig.session.id)
+        rig.add("two")
+        rig.settle()
+        assertEquals(1, rig.storage.calls.count { it == "save" })
+        rig.storage.release("save")
+        rig.settle()
+        assertEquals(rig.session, rig.storage.disk)
+    }
+
+    @Test
+    fun aSessionThatIsNotOnDiskIsOfferedAndNoOtherCanBeStarted() = test { rig ->
+        rig.begin()
+        rig.storage.fail("save", Kind.OTHER)
+        rig.add("one")
+        rig.settle()
+        rig.flow.back(rig.w.at)
+        rig.settle()
+        val held = rig.session
+        assertTrue(rig.storage.disk != held)
+        assertFalse(rig.state.canStart)
+        rig.flow.start(Mode.SHORT)
+        rig.load() // The file has an older version: it isn't read over the one held.
+        assertEquals(held, rig.session)
+        rig.flow.continueDraft(held.id)
+        assertEquals(Screen.WRITING, rig.state.screen)
+        assertEquals(held, rig.session)
+    }
+
+    @Test
+    fun aTapDrawnForAnotherFragmentDoesNothing() = test { rig ->
+        rig.begin()
+        rig.add("one")
+        rig.add("two")
+        val (one, two) = rig.ids()
+        val adding = rig.w.at
+        rig.flow.editFragment(adding, one)
+        val changingOne = rig.w.at
+        rig.flow.editFragment(changingOne, two)
+        val before = rig.state
+        for (at in listOf(adding, changingOne)) {
+            rig.flow.removeEdited(at)
+            rig.flow.cancelEdit(at)
+            rig.flow.addOrSave(at)
+            rig.flow.listingTextChanged(at, "late")
+        }
+        assertEquals(before, rig.state)
+        rig.flow.removeEdited(rig.w.at)
+        assertEquals(listOf(one), rig.ids())
     }
 
     @Test
@@ -229,6 +285,8 @@ class GuardsTest {
         rig.add("$INVENTED fragment")
         rig.type("$INVENTED field")
         val id = rig.ids().first()
+        assertEquals("$INVENTED field", rig.w.listing.text)
+        val typing = listOf(rig.state, rig.w, rig.w.listing).map { it.toString() }
         rig.flow.next(rig.w.at)
         rig.flow.toggleChosen(rig.w.at, id)
         rig.flow.answer(rig.w.at, id, Prompt.ANXIOUS_STEPS, "$INVENTED answer")
@@ -237,8 +295,7 @@ class GuardsTest {
         val shown = listOf(rig.state, rig.state.writing, rig.w.typed, rig.w.listing, rig.w.at, rig.state.ask).map {
             it.toString()
         }
-        shown.forEach { assertFalse(INVENTED in it, it) }
-        assertFalse(INVENTED in rig.state.toString())
+        (typing + shown).forEach { assertFalse(INVENTED in it, it) }
         assertEquals("$INVENTED closing", rig.w.text(FieldKey(id, null))) // They're there, only not in the text.
     }
 

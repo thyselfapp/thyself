@@ -46,6 +46,43 @@ class ListingTest {
     }
 
     @Test
+    fun anEditIsKeptInItsOwnFragmentOnEachWayOut() {
+        val ways = mapOf<String, (Rig) -> Unit>(
+            "next" to { it.flow.next(it.w.at) },
+            "back a step" to { it.flow.back(it.w.at) },
+            "background" to { it.flow.appBackgrounded() },
+        )
+        for ((name, way) in ways) {
+            test { rig ->
+                rig.begin()
+                rig.flow.next(rig.w.at)
+                rig.add("one")
+                rig.add("two")
+                val ids = rig.ids()
+                rig.flow.editFragment(rig.w.at, ids.first())
+                rig.type("one edited")
+                way(rig)
+                assertEquals(listOf("one edited", "two"), rig.texts(), name)
+                assertEquals(ids, rig.ids(), name)
+                assertEquals(ListingField(), rig.w.listing, name)
+            }
+        }
+    }
+
+    @Test
+    fun anEditIsKeptWhenLeavingForTheStartScreen() = test { rig ->
+        rig.begin()
+        rig.add("one")
+        rig.flow.editFragment(rig.w.at, rig.ids().first())
+        rig.type("one edited")
+        rig.flow.back(rig.w.at)
+        rig.settle()
+        assertEquals(Screen.START, rig.state.screen)
+        assertEquals(listOf("one edited"), rig.texts())
+        assertEquals(rig.session, rig.storage.disk)
+    }
+
+    @Test
     fun aSessionWithOneWordStillInTheFieldIsNotEmptyWhenLeft() = test { rig ->
         rig.begin()
         rig.type("only word")

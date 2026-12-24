@@ -15,8 +15,11 @@ enum class Screen { LOADING, START, WRITING }
 /** What is being waited for. While it is, nothing the user does changes anything. */
 enum class Underway { OPENING, STARTING, DELETING }
 
-/** Where a tap was drawn. A tap for another step or session does nothing. */
-data class At(val sessionId: String, val step: Step)
+/**
+ * Where a tap was drawn: the session, the step, and the fragment being changed there. A tap for anything else than
+ * what's there now does nothing, so a late Remove can't remove the fragment that was opened after it.
+ */
+data class At(val sessionId: String, val step: Step, val editing: String?)
 
 /** A field on the unpacking step: an answer to [prompt], or the closing line when it is null. */
 data class FieldKey(val fragmentId: String, val prompt: Prompt?)
@@ -57,7 +60,7 @@ data class Writing(
     val typed: FieldTexts,
     val listing: ListingField,
 ) {
-    val at get() = At(session.id, step)
+    val at get() = At(session.id, step, listing.editing)
     val isLast get() = step == steps.last()
 
     fun text(key: FieldKey): String = typed[key] ?: session.fragment(key.fragmentId)?.let { f ->
