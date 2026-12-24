@@ -9,11 +9,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import io.github.thyselfapp.flow.Screen
 import io.github.thyselfapp.flow.SessionFlow
+import io.github.thyselfapp.flow.layout
 import io.github.thyselfapp.screens.AskLayer
 import io.github.thyselfapp.screens.StartScreen
 import io.github.thyselfapp.screens.StepScreen
 import io.github.thyselfapp.shared.resources.Res
 import io.github.thyselfapp.shared.resources.app_name
+import io.github.thyselfapp.ui.TapShield
 import io.github.thyselfapp.ui.ThyselfTheme
 import io.github.thyselfapp.ui.latest
 import org.jetbrains.compose.resources.stringResource
@@ -41,11 +43,14 @@ fun App(flow: SessionFlow, backHandler: BackHandler) {
         }
     }
     ThyselfTheme {
-        AskLayer(state.ask, flow) {
-            when {
-                writing != null -> StepScreen(state, writing, flow, newest)
-                state.screen == Screen.START -> StartScreen(state, flow)
+        Box {
+            AskLayer(state.ask, flow) {
+                when {
+                    writing != null -> StepScreen(state, writing, flow, newest)
+                    state.screen == Screen.START -> StartScreen(state, flow)
+                }
             }
+            TapShield(state.layout)
         }
     }
 }

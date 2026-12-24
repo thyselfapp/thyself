@@ -10,9 +10,13 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.key
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -102,12 +106,15 @@ private fun Listing(state: FlowState, writing: Writing, flow: SessionFlow, newes
     val fieldShown = editing != null || writing.session.canAddFragment(question, "x")
 
     ListingHeader(question, notes.text, upsetStart = question == Question.UPSET && notes.fragments.isEmpty())
+    // The field can be out of sight above the fragments: focus brings it into view, with the keyboard.
+    val focus = remember { FocusRequester() }
+    LaunchedEffect(editing) { if (editing != null) focus.requestFocus() }
     if (fieldShown) {
         WordField(
             value = { newest().writing?.takeIf { it.at == at }?.listing?.text.orEmpty() },
             onValueChange = { flow.listingTextChanged(at, it) },
             label = stringResource(Res.string.fragment_field),
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth().focusRequester(focus),
             readOnly = !state.idle,
             onAction = { flow.addOrSave(at) },
         )
