@@ -47,9 +47,9 @@ private val ScrimColor = Color(0x99000000)
  * what's on screen never goes to another one). Tapping outside the box answers no, with [onNo].
  * While it's open the keyboard is closed, focus leaves what's behind, and what's behind has its
  * semantics cleared, so a screen reader and a keyboard can only reach the question.
- * The system's back gesture is the screen's to send to [onNo], and counts at once. A tap on either button or outside
- * counts only after the double-tap time, so the second tap of a double tap on what asked can't answer. For as long
- * after it closes, taps are dropped, so the second tap of a double tap on an answer can't reach what was behind.
+ * The system's back gesture is the screen's to send to [onNo], and counts at once. Touches do nothing for the
+ * double-tap time after a question opens or closes, so the second tap of a double tap can't answer it, or reach
+ * what was behind it.
  * [noText] is the main button.
  */
 @Suppress("LongParameterList") // Texts and state come in as parameters.
@@ -68,23 +68,28 @@ fun AskBox(
     val focusManager = LocalFocusManager.current
     val keyboard = LocalSoftwareKeyboardController.current
     val doubleTap = LocalViewConfiguration.current.doubleTapTimeoutMillis
-    var guarded by remember { mutableStateOf(false) }
+    var wasOpen by remember { mutableStateOf(open) }
+    var shielded by remember { mutableStateOf(false) }
+    // Set as it's drawn, not in an effect, so there's no frame without it.
+    if (wasOpen != open) {
+        wasOpen = open
+        shielded = true
+    }
     LaunchedEffect(open) {
         if (open) {
-            guarded = true
             focusManager.clearFocus(force = true)
             keyboard?.hide()
-        } else if (guarded) {
-            delay(doubleTap)
-            guarded = false
         }
+        delay(doubleTap)
+        shielded = false
     }
     Box(modifier.fillMaxSize()) {
         val behind = if (open) Modifier.focusProperties { canFocus = false }.clearAndSetSemantics {} else Modifier
         BlockFocus(open) { Box(behind) { content() } }
         if (open) {
             Overlay(question, detail, yesText, noText, onYes, onNo)
-        } else if (guarded) {
+        }
+        if (shielded) {
             Box(Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { } })
         }
     }
@@ -103,20 +108,12 @@ private fun Overlay(
     val colors = Thyself.colors
     val scroll = remember { ScrollState(0) }
     val no by rememberUpdatedState(onNo)
-    val yes by rememberUpdatedState(onYes)
-    // The second tap of a double tap on the button that asked isn't an answer, wherever it lands.
-    val doubleTap = LocalViewConfiguration.current.doubleTapTimeoutMillis
-    var ready by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) {
-        delay(doubleTap)
-        ready = true
-    }
     Box(
         Modifier
             .fillMaxSize()
             .background(ScrimColor)
             .pointerInput(Unit) {
-                detectTapGestures { if (ready) no() }
+                detectTapGestures { no() }
             }
             .windowInsetsPadding(WindowInsets.safeDrawing)
             .padding(20.dp),
@@ -146,10 +143,10 @@ private fun Overlay(
                     modifier = Modifier.padding(top = 8.dp),
                 )
             }
-            ActionButton(noText, { if (ready) no() }, modifier = Modifier.fillMaxWidth().padding(top = 20.dp))
+            ActionButton(noText, onNo, modifier = Modifier.fillMaxWidth().padding(top = 20.dp))
             ActionButton(
                 yesText,
-                { if (ready) yes() },
+                onYes,
                 modifier = Modifier.fillMaxWidth(),
                 style = ActionStyle.Quiet,
                 centred = true,
