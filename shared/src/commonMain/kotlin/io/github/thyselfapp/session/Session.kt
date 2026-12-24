@@ -55,9 +55,15 @@ data class Answer(val promptId: String, val promptText: String, val text: String
     override fun toString() = "Answer(promptId=$promptId)"
 }
 
+/** Instants are kept to the millisecond, so a session read back equals the one saved. */
+internal fun Instant.roundedDownToMillisecond(): Instant =
+    Instant.fromEpochSeconds(epochSeconds, nanosecondsOfSecond / NANOS_PER_MILLI * NANOS_PER_MILLI)
+
+private const val NANOS_PER_MILLI = 1_000_000
+
 fun startSession(questionTexts: Map<Question, String>, mode: Mode, startedAt: Instant, offset: UtcOffset) = Session(
     id = Uuid.random().toString(),
-    startedAt = startedAt,
+    startedAt = startedAt.roundedDownToMillisecond(),
     offset = offset,
     mode = mode,
     finishedAt = null,
