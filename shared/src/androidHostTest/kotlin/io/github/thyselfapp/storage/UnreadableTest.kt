@@ -122,4 +122,26 @@ class UnreadableTest : StoreTest() {
         assertEquals(null, run { store().draft() })
         run { store().start(newSession()) }
     }
+
+    @Test
+    fun savingAWholeCopyOfAnUnreadableDraftPutsItRight() {
+        val s = rich()
+        run { store().start(s) }
+        sql("UPDATE session SET notes = 'garbage' WHERE id = ?", s.id)
+        assertKind(Kind.UNREADABLE) { store().session(s.id) }
+        run { store().save(s) }
+        assertEquals(s, run { store().session(s.id) })
+    }
+
+    @Test
+    fun savingOverAnUnreadableFinishedSessionIsGoneAndChangesNothing() {
+        val s = rich()
+        run { store().start(s) }
+        run { store().save(s.finished()) }
+        sql("UPDATE session SET notes = 'garbage' WHERE id = ?", s.id)
+        val before = savedRow(s.id)
+        assertKind(Kind.GONE) { store().save(s) }
+        assertKind(Kind.GONE) { store().save(s.finished()) }
+        assertEquals(before, savedRow(s.id))
+    }
 }
