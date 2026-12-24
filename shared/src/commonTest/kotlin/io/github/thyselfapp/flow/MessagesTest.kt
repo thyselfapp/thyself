@@ -154,6 +154,16 @@ class MessagesTest {
     }
 
     @Test
+    fun aDamagedFileFoundWhileDeletingAnEmptySessionOnOpeningIsSaid() = test { rig ->
+        rig.begin()
+        rig.storage.fail("delete", Kind.DAMAGED)
+        val next = Rig(this, rig.storage) // The app starts again.
+        next.load()
+        assertEquals(Message.DAMAGED, next.state.message)
+        assertFalse(next.state.canStart)
+    }
+
+    @Test
     fun aDamagedFileFoundWhileStartingIsSaidAsDamaged() = test { rig ->
         rig.load()
         rig.storage.damaged = true

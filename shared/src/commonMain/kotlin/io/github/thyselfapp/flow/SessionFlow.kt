@@ -7,7 +7,6 @@ import io.github.thyselfapp.session.Prompt
 import io.github.thyselfapp.session.Session
 import io.github.thyselfapp.session.ShownPrompt
 import io.github.thyselfapp.session.answer
-import io.github.thyselfapp.session.canAddFragment
 import io.github.thyselfapp.session.choose
 import io.github.thyselfapp.session.fragment
 import io.github.thyselfapp.session.hasWriting
@@ -207,7 +206,8 @@ class SessionFlow internal constructor(
         val held = (draft as? Draft.Open)?.let { Held(storage, it.session, scope) }
         // An empty session is let go of only once it's deleted.
         val empty = held != null && (draft as Draft.Open).session.isEmpty()
-        val emptied = empty && attempt { held.saver.discard() }.orSaveAgain(held).isSuccess
+        val deleted = if (empty) attempt { held.saver.discard() }.orSaveAgain(held) else null
+        val emptied = deleted?.isSuccess == true
         update { c ->
             val open = (draft as? Draft.Open)?.takeUnless { emptied }
             c.copy(held = held.takeUnless { emptied }).with {
@@ -218,7 +218,7 @@ class SessionFlow internal constructor(
                     unreadableDraft = (draft as? Draft.Unreadable)?.id,
                     readFailed = read.isFailure,
                     file = file,
-                )
+                ).let { if (deleted?.isFailure == true) it.noted(deleted.kind()) else it }
             }
         }
     }
@@ -323,8 +323,7 @@ class SessionFlow internal constructor(
     // The listing step
 
     fun listingTextChanged(at: At, text: String) = edit(at) { w ->
-        val canType = w.step.kind == LISTING && (w.listing.editing != null || w.session.canAddTo(w.step))
-        if (canType) w.copy(listing = w.listing.copy(text = text)) else null
+        if (w.listingFieldShown) w.copy(listing = w.listing.copy(text = text)) else null
     }
 
     /** Adds what's typed, or saves it into the fragment being edited. */
@@ -591,5 +590,3 @@ class SessionFlow internal constructor(
         }
     }
 }
-
-private fun Session.canAddTo(step: Step) = step.question?.let { canAddFragment(it, "x") } == true

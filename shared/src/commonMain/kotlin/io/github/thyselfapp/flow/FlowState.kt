@@ -4,6 +4,7 @@ import io.github.thyselfapp.session.Mode
 import io.github.thyselfapp.session.Prompt
 import io.github.thyselfapp.session.Question
 import io.github.thyselfapp.session.Session
+import io.github.thyselfapp.session.canAddFragment
 import io.github.thyselfapp.session.fragment
 import io.github.thyselfapp.session.isEmpty
 import io.github.thyselfapp.storage.StorageException.Kind
@@ -97,6 +98,14 @@ data class Writing(
     val at get() = At(session.id, step, listing.editing)
     val isLast get() = step == steps.last()
 
+    /**
+     * Whether a listing step has its field: while a fragment is being changed, and while another may be added (a
+     * short session has one for each question). The screen draws it from this, and typing is let in by it.
+     */
+    val listingFieldShown
+        get() = step.kind == Step.Kind.LISTING &&
+            (listing.editing != null || step.question?.let { session.canAddFragment(it, "x") } == true)
+
     fun text(key: FieldKey): String = typed[key] ?: session.fragment(key.fragmentId)?.let { f ->
         if (key.prompt == null) f.comesTo else f.answers.firstOrNull { it.promptId == key.prompt.id }?.text
     }.orEmpty()
@@ -169,8 +178,18 @@ internal fun FlowState.noted(kind: Kind) =
     if (file == null && (kind == Kind.DAMAGED || kind == Kind.NEWER)) copy(file = kind) else this
 
 /** What there is to tap, as far as a tap can change it. It has no words in it. See [layout]. */
-data class Layout(val screen: Screen, val message: Message?, val ask: Ask?, val at: At?, val fragments: Int)
+data class Layout(
+    val screen: Screen,
+    val message: Message?,
+    val ask: Ask?,
+    val at: At?,
+    val fragments: Int,
+    val chosen: List<String>,
+)
 
-/** When this changes, something else can be under the finger. Typing and choosing a fragment don't change it. */
-val FlowState.layout
-    get() = Layout(screen, message, ask, writing?.at, writing?.session?.notes.orEmpty().sumOf { it.fragments.size })
+/** When this changes, something else can be under the finger. Typing doesn't change it. */
+val FlowState.layout: Layout
+    get() {
+        val fragments = writing?.session?.notes.orEmpty().flatMap { it.fragments }
+        return Layout(screen, message, ask, writing?.at, fragments.size, fragments.filter { it.chosen }.map { it.id })
+    }

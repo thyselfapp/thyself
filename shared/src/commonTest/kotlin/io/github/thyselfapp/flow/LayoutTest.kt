@@ -3,6 +3,7 @@ package io.github.thyselfapp.flow
 import io.github.thyselfapp.session.Mode
 import io.github.thyselfapp.session.Question
 import io.github.thyselfapp.session.addFragment
+import io.github.thyselfapp.session.choose
 import io.github.thyselfapp.session.newSession
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -27,6 +28,16 @@ class LayoutTest {
     fun anAddedFragmentIsAnotherLayout() {
         val added = session.addFragment(Question.ANXIOUS, "kettle")
         assertNotEquals(state.layout, with(writingOf(added, listing.step)).layout)
+    }
+
+    @Test
+    fun choosingAFragmentIsAnotherLayout() {
+        val added = session.addFragment(Question.ANXIOUS, "kettle")
+        val step = Step(Step.Kind.UNPACKING, null)
+        val id = added.notes.first().fragments.single().id
+        val chosen = with(writingOf(added.choose(id), step))
+        assertNotEquals(with(writingOf(added, step)).layout, chosen.layout)
+        assertFalse("kettle" in chosen.layout.toString())
     }
 
     @Test

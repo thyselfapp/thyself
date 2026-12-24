@@ -74,24 +74,33 @@ internal fun messageShown(state: FlowState, message: Message, flow: SessionFlow)
     }
 }
 
-/** A question to answer, with the words of the button that says yes. */
-internal class AskShown(val question: String, val yesText: String)
+/** A question to answer: its first sentence, what follows it (if any), and the words of the yes button. */
+internal class AskShown(val question: String, val detail: String?, val yesText: String)
+
+/** The first sentence is the question, and the rest is said under it. The text itself is the spec's, unchanged. */
+internal fun splitAsk(text: String): Pair<String, String?> {
+    val end = Regex("""[.?!]\s""").find(text) ?: return text to null
+    return text.substring(0, end.range.first + 1) to text.substring(end.range.last + 1).trim().ifEmpty { null }
+}
 
 @Composable
-internal fun askShown(ask: Ask?): AskShown? = when (ask) {
-    null -> null
+internal fun askShown(ask: Ask?): AskShown? {
+    val (text, yes) = when (ask) {
+        null -> return null
 
-    is Ask.RemoveFragment ->
-        AskShown(stringResource(Res.string.fragment_remove_ask), stringResource(Res.string.fragment_remove))
+        is Ask.RemoveFragment ->
+            stringResource(Res.string.fragment_remove_ask) to stringResource(Res.string.fragment_remove)
 
-    is Ask.FinishSession -> AskShown(stringResource(Res.string.finish_ask), stringResource(Res.string.finish))
+        is Ask.FinishSession -> stringResource(Res.string.finish_ask) to stringResource(Res.string.finish)
 
-    is Ask.DeleteDraft -> AskShown(stringResource(Res.string.draft_delete_ask), stringResource(Res.string.draft_delete))
+        is Ask.DeleteDraft -> stringResource(Res.string.draft_delete_ask) to stringResource(Res.string.draft_delete)
 
-    is Ask.NewFile -> AskShown(
-        stringResource(if (ask.carries) Res.string.damaged_ask_open else Res.string.damaged_ask),
-        stringResource(Res.string.damaged_new),
-    )
+        is Ask.NewFile -> stringResource(
+            if (ask.carries) Res.string.damaged_ask_open else Res.string.damaged_ask,
+        ) to stringResource(Res.string.damaged_new)
+    }
+    val (question, detail) = splitAsk(text)
+    return AskShown(question, detail, yes)
 }
 
 /** All the hints of a question, on one line. A dot stays with the hint before it when the line breaks. */
