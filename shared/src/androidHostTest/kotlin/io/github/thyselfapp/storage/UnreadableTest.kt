@@ -10,6 +10,10 @@ import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
 
+private fun doc(vararg questions: String) = questions.joinToString(",", "[", "]")
+
+private fun anxious(fields: String) = """{"question":"anxious",$fields}"""
+
 class UnreadableTest : StoreTest() {
     private fun fragment(id: String = "f", text: String = "t", extra: String = "") =
         """{"id":"$id","text":"$text","chosen":false,"answers":[],"comesTo":""$extra}"""
@@ -19,8 +23,6 @@ class UnreadableTest : StoreTest() {
     private val anxious = """{"question":"anxious","text":"A","fragments":[]}"""
     private val upset = """{"question":"upset","text":"U","fragments":[]}"""
     private val excited = """{"question":"excited","text":"E","fragments":[]}"""
-    private fun doc(vararg questions: String) = questions.joinToString(",", "[", "]")
-    private fun anxious(fields: String) = """{"question":"anxious",$fields}"""
 
     private val badNotes = mapOf(
         "not json" to "not json",
@@ -133,17 +135,17 @@ class UnreadableTest : StoreTest() {
     fun anUnreadableHeaderIsReportedOnlyForTheDatesItIsListedOn() {
         val id = finishedWith("odd")
         sql("UPDATE session SET mode = 'tiny' WHERE id = ?", id)
-        val day = LocalDate(2026, 12, 8)
+        val day = LocalDate.parse("2026-12-08")
         assertEquals(
             emptyList(),
             run {
-                store().finishedBetween(LocalDate(2026, 12, 9), LocalDate(2026, 12, 9))
+                store().finishedBetween(LocalDate.parse("2026-12-09"), LocalDate.parse("2026-12-09"))
             }.unreadable,
         )
         assertEquals(
             emptyList(),
             run {
-                store().finishedBetween(LocalDate(2026, 12, 1), LocalDate(2026, 12, 7))
+                store().finishedBetween(LocalDate.parse("2026-12-01"), LocalDate.parse("2026-12-07"))
             }.unreadable,
         )
         assertEquals(listOf(id), run { store().finishedBetween(day, day) }.unreadable)
