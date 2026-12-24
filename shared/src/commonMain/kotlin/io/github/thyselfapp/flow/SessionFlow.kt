@@ -60,6 +60,8 @@ private class Held(storage: DraftStorage, session: Session, scope: CoroutineScop
 
     @Volatile private var watching: Job? = null
 
+    val retired get() = gate.retired
+
     fun retire(on: Boolean) {
         gate.retired = on
     }
@@ -170,7 +172,8 @@ class SessionFlow internal constructor(
     private fun saved(held: Held, status: SaveStatus) {
         update { c ->
             when {
-                c.held !== held -> null
+                // One that was shut off speaks of the old file, and could call a new one damaged.
+                c.held !== held || held.retired -> null
 
                 status is SaveStatus.Failed -> c.with {
                     copy(saveFailed = status.kind, missing = missing ?: status.kind.takeIf { it == Kind.GONE })

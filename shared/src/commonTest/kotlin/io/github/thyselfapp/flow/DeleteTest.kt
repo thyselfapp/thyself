@@ -106,6 +106,25 @@ class DeleteTest {
     }
 
     @Test
+    fun anUnreadableDraftThatCantBeDeletedIsSaidAndTryAgainDeletesIt() = test { rig ->
+        rig.storage.unreadable = "unreadable-id"
+        rig.load()
+        rig.storage.fail("delete", Kind.OTHER)
+        rig.flow.deleteDraft("unreadable-id")
+        rig.flow.reply(rig.state.ask!!, yes = true)
+        rig.settle()
+        assertEquals(Message.CANNOT_DELETE, rig.state.message) // Before the message that it can't be read.
+        assertEquals("unreadable-id", rig.state.unreadableDraft)
+        assertEquals(false, rig.state.canStart)
+        rig.storage.fail("delete", null)
+        rig.flow.tryAgain(Message.CANNOT_DELETE)
+        rig.settle()
+        assertNull(rig.storage.unreadable)
+        assertNull(rig.state.message)
+        assertTrue(rig.state.canStart)
+    }
+
+    @Test
     fun aDeleteForAnotherSessionDoesNothing() = test { rig ->
         rig.heldWithWriting()
         rig.flow.deleteDraft("another")

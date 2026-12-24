@@ -1,9 +1,6 @@
 package io.github.thyselfapp.flow
 
 import io.github.thyselfapp.session.Mode
-import io.github.thyselfapp.session.Question
-import io.github.thyselfapp.session.newSession
-import io.github.thyselfapp.session.withFragment
 import io.github.thyselfapp.storage.StorageException.Kind
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -286,14 +283,66 @@ class MessagesTest {
 
     @Test
     fun aHeldSessionThatIsntOnDiskOffersContinueAndDeleteAndNeverAnotherStart() = test { rig ->
-        rig.storage.disk = newSession().withFragment(Question.EXCITED, "invented").first
-        rig.storage.fail("draft", null)
-        rig.load()
+        rig.writing()
         rig.storage.disk = null
-        rig.flow.start(Mode.FULL)
+        rig.add("two")
+        rig.flow.back(rig.w.at)
         rig.settle()
+        val held = rig.session
+        assertEquals(Message.NOT_SAVED, rig.state.message)
         assertFalse(rig.state.canStart)
-        assertEquals(1, rig.storage.calls.count { it == "draft" })
-        assertTrue(rig.state.writing != null)
+        rig.flow.start(Mode.SHORT)
+        rig.flow.load()
+        rig.settle()
+        assertEquals(held, rig.session)
+        rig.flow.continueDraft(held.id)
+        assertEquals(Screen.WRITING, rig.state.screen)
+        rig.flow.back(rig.w.at)
+        rig.flow.deleteDraft(held.id)
+        rig.flow.reply(rig.state.ask!!, yes = true)
+        rig.settle()
+        assertNull(rig.state.writing)
+        assertNull(rig.state.message)
+        assertTrue(rig.state.canStart)
+    }
+
+    @Test
+    fun aMissingSessionIsSaidBeforeAFailedFinish() = test { rig ->
+        rig.writing()
+        rig.storage.disk = null
+        rig.add("two")
+        rig.settle()
+        rig.storage.fail("save", Kind.OTHER)
+        rig.finish()
+        rig.flow.reply(rig.state.ask!!, yes = true)
+        rig.settle()
+        assertEquals(Failure.Finish, rig.state.failed)
+        assertEquals(Message.NOT_SAVED, rig.state.message)
+    }
+
+    @Test
+    fun aFailedDeleteIsSaidBeforeAFailedSave() = test { rig ->
+        rig.writing()
+        rig.storage.fail("save", Kind.FULL)
+        rig.add("two")
+        rig.flow.back(rig.w.at)
+        rig.settle()
+        assertEquals(Message.NOT_SAVED_FULL, rig.state.message)
+        rig.storage.fail("delete", Kind.OTHER)
+        rig.flow.deleteDraft(rig.session.id)
+        rig.flow.reply(rig.state.ask!!, yes = true)
+        rig.settle()
+        assertEquals(Kind.FULL, rig.state.saveFailed)
+        assertEquals(Message.CANNOT_DELETE, rig.state.message)
+    }
+
+    @Test
+    fun aNewerFileIsSaidBeforeAFailedSave() = test { rig ->
+        rig.writing()
+        rig.storage.fail("save", Kind.NEWER)
+        rig.add("two")
+        rig.settle()
+        assertEquals(Kind.NEWER, rig.state.saveFailed)
+        assertEquals(Message.NEWER, rig.state.message)
     }
 }

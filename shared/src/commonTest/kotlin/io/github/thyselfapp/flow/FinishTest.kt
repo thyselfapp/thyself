@@ -149,10 +149,10 @@ class FinishTest {
         rig.finish()
         rig.flow.reply(rig.state.ask!!, yes = true)
         rig.settle()
-        rig.add("more")
+        assertEquals(Message.CANNOT_FINISH, rig.state.message)
+        rig.flow.back(rig.w.at)
         rig.settle()
-        // The finish message is gone, and what's left is the save's.
-        assertEquals(Message.NOT_SAVED_FULL, rig.state.message)
+        assertNull(rig.state.message) // Everything written had been saved before the finish.
     }
 
     @Test
@@ -182,10 +182,15 @@ class FinishTest {
         rig.flow.next(rig.w.at)
         rig.flow.toggleChosen(rig.w.at, id)
         rig.flow.answer(rig.w.at, id, Prompt.ANXIOUS_STEPS, "first step")
+        rig.flow.comesTo(rig.w.at, id, "what it comes to")
+        val text = rig.session.notes.first().fragments.single().text
         rig.finish()
         rig.flow.reply(rig.state.ask!!, yes = true)
         rig.settle()
-        assertEquals("first step", rig.storage.disk!!.notes.first().fragments.single().answers.single().text)
+        val kept = rig.storage.disk!!.notes.first().fragments.single()
+        assertEquals("first step", kept.answers.single().text)
+        assertEquals("what it comes to", kept.comesTo)
+        assertEquals(text, kept.text)
         assertFalse(rig.storage.disk!!.finishedAt == null)
     }
 }

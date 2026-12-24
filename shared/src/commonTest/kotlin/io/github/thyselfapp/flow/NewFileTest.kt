@@ -158,6 +158,7 @@ class NewFileTest {
         rig.flow.editFragment(rig.w.at, rig.ids().first())
         rig.flow.removeEdited(rig.w.at)
         rig.settle()
+        assertEquals(Message.DAMAGED, rig.state.message) // Nothing is open that could be lost.
         rig.flow.startNewFile(rig.session.id)
         assertEquals(false, (rig.state.ask as Ask.NewFile).carries)
         rig.flow.reply(rig.state.ask!!, yes = true)
@@ -178,6 +179,7 @@ class NewFileTest {
         assertEquals(Underway.NEW_FILE, rig.state.underway)
         val before = rig.state
         rig.type("late")
+        rig.flow.next(rig.w.at)
         rig.flow.back(rig.w.at)
         rig.flow.startNewFile(rig.session.id)
         assertEquals(before, rig.state)

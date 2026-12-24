@@ -69,8 +69,6 @@ private fun SessionFlow.started(mode: Mode = Mode.FULL): SessionFlow {
 
 private fun SessionFlow.reply(yes: Boolean = true) = reply(checkNotNull(state.value.ask), yes)
 
-private fun FlowState.saveSettled() = writing?.session?.fragments()?.size == 1 && message == null
-
 /** [SessionFlow] on a real file. A new flow on the same file is the app after being killed. */
 class FlowFileTest : StoreTest() {
     private val prompts = Prompt.entries.associateWith { "Shown ${it.id}" }
@@ -189,7 +187,8 @@ class FlowFileTest : StoreTest() {
     fun aFileDamagedInTheMiddleOfASessionIsReplacedAndTheSessionGoesOn() {
         val flow = flow().started()
         flow.typeAndAdd("an invented worry")
-        flow.waitFor { it.saveSettled() }
+        val first = flow.writing().session
+        eventually { (run { store().draft() } as? Draft.Open)?.session == first }
         damageTheFile()
         flow.typeAndAdd("a second thing")
         flow.waitFor { it.message == Message.DAMAGED_OPEN }
