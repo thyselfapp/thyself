@@ -206,7 +206,8 @@ class SessionFlow internal constructor(
         val held = (draft as? Draft.Open)?.let { Held(storage, it.session, scope) }
         // An empty session is let go of only once it's deleted.
         val empty = held != null && (draft as Draft.Open).session.isEmpty()
-        val emptied = empty && attempt { held.saver.discard() }.orSaveAgain(held).isSuccess
+        val deleted = if (empty) attempt { held.saver.discard() }.orSaveAgain(held) else null
+        val emptied = deleted?.isSuccess == true
         update { c ->
             val open = (draft as? Draft.Open)?.takeUnless { emptied }
             c.copy(held = held.takeUnless { emptied }).with {
@@ -217,7 +218,7 @@ class SessionFlow internal constructor(
                     unreadableDraft = (draft as? Draft.Unreadable)?.id,
                     readFailed = read.isFailure,
                     file = file,
-                )
+                ).let { if (deleted?.isFailure == true) it.noted(deleted.kind()) else it }
             }
         }
     }
