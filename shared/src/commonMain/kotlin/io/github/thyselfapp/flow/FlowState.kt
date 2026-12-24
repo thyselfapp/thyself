@@ -1,9 +1,12 @@
 package io.github.thyselfapp.flow
 
+import io.github.thyselfapp.session.Mode
 import io.github.thyselfapp.session.Prompt
 import io.github.thyselfapp.session.Question
 import io.github.thyselfapp.session.Session
 import io.github.thyselfapp.session.fragment
+import io.github.thyselfapp.session.isEmpty
+import io.github.thyselfapp.storage.StorageException.Kind
 
 // None of these types' toString holds what the user wrote.
 
@@ -13,7 +16,7 @@ class PracticeTexts(val questions: Map<Question, String>, val prompts: Map<Promp
 enum class Screen { LOADING, START, WRITING }
 
 /** What is being waited for. While it is, nothing the user does changes anything. */
-enum class Underway { OPENING, STARTING, DELETING }
+enum class Underway { OPENING, STARTING, FINISHING, DELETING, NEW_FILE, PUTTING_BACK }
 
 /**
  * Where a tap was drawn: the session, the step, and the fragment being changed there. A tap for anything else than
@@ -32,6 +35,37 @@ data class ListingField(val text: String = "", val editing: String? = null) {
 /** A question to answer before something is done. */
 sealed interface Ask {
     data class RemoveFragment(val at: At, val fragmentId: String) : Ask
+
+    data class FinishSession(val at: At) : Ask
+
+    data class DeleteDraft(val id: String) : Ask
+
+    /** [carries] is whether the session held goes on in the new file. */
+    data class NewFile(val sessionId: String?, val carries: Boolean) : Ask
+}
+
+/** What the last thing that failed was, until something else is done. */
+sealed interface Failure {
+    data class Start(val mode: Mode) : Failure
+
+    data object Finish : Failure
+
+    data class Delete(val id: String) : Failure
+}
+
+/** The one thing to tell the user. It's worked out from the state, in this order, and never remembered. */
+enum class Message {
+    DAMAGED_OPEN,
+    DAMAGED,
+    NEWER,
+    NOT_SAVED_FULL,
+    NOT_SAVED,
+    CANNOT_FINISH,
+    CANNOT_DELETE,
+    CANNOT_START,
+    DRAFT_UNREADABLE,
+    CANNOT_OPEN,
+    FINISHED,
 }
 
 /** What was typed into each field, exactly. Its toString says nothing of it. */
@@ -81,10 +115,55 @@ data class FlowState(
     val readFailed: Boolean = false,
     val underway: Underway? = null,
     val ask: Ask? = null,
+    /** DAMAGED or NEWER: the file can't be used, whatever else happens. */
+    val file: Kind? = null,
+    /** The held session isn't in the file, and why it couldn't be put there if that's been tried. */
+    val missing: Kind? = null,
+    /** Why the last save failed, until one works. */
+    val saveFailed: Kind? = null,
+    val failed: Failure? = null,
+    val finished: Boolean = false,
 ) {
     /** Nothing is being waited for and no question is open. */
     val idle get() = underway == null && ask == null
 
     val canStart get() = screen == Screen.START && writing == null && unreadableDraft == null && !readFailed &&
-        underway == null
+        file == null && underway == null
+
+    /** An empty session has nothing to lose, so nothing is said about saving it. */
+    private val hasSomething get() = writing?.session?.isEmpty() == false
+
+    val message: Message?
+        get() = when {
+            file == Kind.DAMAGED && hasSomething -> Message.DAMAGED_OPEN
+
+            file == Kind.DAMAGED -> Message.DAMAGED
+
+            file == Kind.NEWER -> Message.NEWER
+
+            missing != null && hasSomething -> notSaved(missing)
+
+            failed == Failure.Finish -> Message.CANNOT_FINISH
+
+            // What the user just asked for comes before the save.
+            failed is Failure.Delete -> Message.CANNOT_DELETE
+
+            // Not while a finish or a delete is under way: DraftSaver says Failed for those too.
+            saveFailed != null && hasSomething && underway == null -> notSaved(saveFailed)
+
+            failed is Failure.Start -> Message.CANNOT_START
+
+            unreadableDraft != null -> Message.DRAFT_UNREADABLE
+
+            readFailed -> Message.CANNOT_OPEN
+
+            finished -> Message.FINISHED
+
+            else -> null
+        }
+
+    private fun notSaved(kind: Kind) = if (kind == Kind.FULL) Message.NOT_SAVED_FULL else Message.NOT_SAVED
 }
+
+internal fun FlowState.noted(kind: Kind) =
+    if (file == null && (kind == Kind.DAMAGED || kind == Kind.NEWER)) copy(file = kind) else this
