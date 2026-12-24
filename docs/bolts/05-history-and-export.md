@@ -13,8 +13,8 @@ Past sessions can be listed, read and deleted, and one session or several can be
 ### The pages
 
 - **Start screen:** a **Past sessions** button, shown once there is a finished session, readable or not. While an unfinished session is held, a quiet button, `draft_export`, opens it for sharing. It's shown only when the session isn't empty and nothing is under way.
-- **The list,** newest first, under month headings ("December 2026"). A row has the date, the time, and Full session or Short session: nothing the user wrote. One whose offset or mode can't be read says `unreadable_mark` instead of the mode. At the top, a button to **share several**, if there are any.
-- **Reading one,** read only: the date as a heading, the `export_started_*` line, then for each question its stored text and its fragments. A chosen fragment, or any with writing, has its answers, each under **the prompt text stored with it**, and what it comes to. Writing on a fragment that wasn't chosen is marked `left_out`, because exports leave it out and nobody could otherwise see it again. The order of the answers comes from one function the renderer uses too (`orderedAnswers`, taken out of `Export.kt`). Buttons: Share, Copy, Delete this session.
+- **The list,** newest first, under month headings ("December 2026"). A row has the date, the time, and Full session or Short session: nothing the user wrote. One that can't be read has its date, by its start in UTC, and `unreadable_mark`, and no time, because its offset may be what can't be read. At the top, a button to **share several**, if there are any.
+- **Reading one,** read only: the date as a heading, the `export_started_*` line, then for each question its stored text and its fragments. A chosen fragment, or any with writing, has its answers, each under **the prompt text stored with it**, and what it comes to. Writing on a fragment that wasn't chosen is marked `left_out`: an export lists the fragment, as bolt 2 has it, but not what was written about it, and nobody could otherwise see that again. The order of the answers comes from one function the renderer uses too (`orderedAnswers`, taken out of `Export.kt`). Buttons: Share, Copy, Delete this session.
 - **The unfinished session** is the same page for the session `SessionFlow` holds, with `export_not_finished`, and no Delete, because the start screen has that. It draws `SessionFlow.state`'s session, not a copy. The start screen is only reached once the field is settled, so a word left in it is already in the session. Sharing doesn't wait for the save: what's sent is what's on screen. If `SessionFlow` stops holding that session, the page closes.
 - **Sharing several:** a choice of the last 7 days, the last 30 days, everything, or between two dates. From and To each open the list's dates to pick from, so no calendar is needed. They start at the oldest and the newest. A From after To moves To with it, and the other way round. Below: how many sessions that is, counted from the list, then Share and Copy. With none, the two buttons are disabled.
 
@@ -38,9 +38,9 @@ The flow checks the limit for Copy, the sink for Share.
 - **Up to the limit,** the text is in `EXTRA_TEXT`.
 - **Above it,** it's a file: `thyself-2026-12-08.md`, `thyself-2026-12-08-unfinished.md`, or `thyself-2026-12-01-to-2026-12-08.md`. UTF-8, in `cacheDir/exports/`. The intent has its address in `EXTRA_STREAM` and in `ClipData`, with `FLAG_GRANT_READ_URI_PERMISSION`, and no `EXTRA_TEXT`. The address comes from `ExportFileProvider`, a subclass of `androidx.core.content.FileProvider` as its [documentation](https://developer.android.com/reference/androidx/core/content/FileProvider) advises. It isn't exported: an app can read the one file it was given, for as long as the receiving screen is alive.
 
-**Copy** works up to the limit. Above it, nothing is copied and `copy_too_long` says to share instead. The clip is marked with `ClipDescription.EXTRA_IS_SENSITIVE`, so Android 13 and later don't show the words in the copy preview, and Android shows its own confirmation. Before Android 13 the mark does nothing, so the app says `copied_older`. The app doesn't clear the clipboard later.
+**Copy** works up to the limit. Above it, nothing is copied and `copy_too_long` says to share instead. The clip is marked with `ClipDescription.EXTRA_IS_SENSITIVE`, so Android 13 and later don't show the words in the copy preview, and Android shows its own confirmation. Before Android 13 the mark does nothing, so the app says `copied_older`. A copy made from Android's own share sheet is Android's, and may not carry the mark. The app doesn't clear the clipboard later.
 
-**The file stays for a while,** because the other app may still be reading it. `ExportFiles` empties the folder before it writes the next file, when `AppProcess` is made, and after any session is deleted, the unfinished one included, because the file may hold it. Writing and emptying take turns behind one lock, off the main thread. A file is written under a temporary name and renamed, so no half-written one is ever shared.
+**The file stays for a while,** because the other app may still be reading it. `ExportFiles` empties the folder each time something is shared or copied, when `AppProcess` is made, and after any session is deleted, the unfinished one included, because the file may hold it. Writing and emptying take turns behind one lock, off the main thread. A file is written under a temporary name and renamed, so no half-written one is ever shared.
 
 - An app that only kept the address, and reads it after one of those moments, finds nothing. That's accepted: the user can share again, and words left lying around are worse.
 - If emptying fails after a delete, the session is still deleted, and the next app start empties the folder again.
@@ -58,7 +58,7 @@ On the reading page, after `draft_delete_ask`, which is true here too. `SessionS
 - **Bolt 4's shield against double taps covers these pages too:** it goes up whenever the page, the session, the choice, a question or a message changes, so a second tap can't press what the first one put there.
 - **The session being read is the only writing it holds,** and it's dropped when the page is left.
 - **`ExportSink`** has `copy(text)` and `suspend share(text, name)`, and answers with an outcome that has no text in it. `MainActivity` makes it and hands it over with the tap, so the flow keeps no activity. `AndroidExportSink` is the only file that touches the clipboard or a share intent.
-- **`history()` is followed only while the start screen or a history page is showing,** because it reads every header again on each write, which a session being written does all the time. If it ends with an error it isn't followed again until `try_again`, or until a new file has been started.
+- **`history()` is followed only while the start screen or a history page is showing,** because it reads every header again on each write, which a session being written does all the time. If it ends with an error it isn't followed again until `try_again`, until a new file has been started, or until the start screen is opened again, which has no message of its own for this.
 - **`SessionFlow` gets two small additions:** `fileFailed(kind)`, so a `DAMAGED` or `NEWER` found in the history is on the start screen too, with bolt 4's way on; and `onDeleted`, called once a delete has worked.
 - **`loadExportText()`** reads `export.xml` and `practice.xml`. Only tests build an `ExportText` today.
 
@@ -86,7 +86,7 @@ History pages show only their own message, the first that holds. The start scree
 | Copied, before Android 13 | `copied_older` | None |
 | A session was deleted | `session_deleted` | None |
 
-The last seven go away with the next tap. With no app to share to, Android's chooser says so itself.
+The last seven, and `session_gone`, go away with the next tap. With no app to share to, Android's chooser says so itself.
 
 ### The words stay in
 
@@ -102,7 +102,7 @@ In `strings.xml`. Used again as they are: `back`, `cancel`, `start_full`, `start
 | `draft_export` | Share or copy it |
 | `unreadable_mark` | Can't be read |
 | `reading_unreadable` | This session can't be read. You can delete it, but not share it. |
-| `left_out` | You didn't choose this one, so it's left out when you share or copy. |
+| `left_out` | You didn't choose this one. If you share or copy, it's listed, but what you wrote about it is left out. |
 | `share` / `copy` | Share / Copy |
 | `session_delete` | Delete this session |
 | `session_deleted` | Session deleted. |
@@ -129,13 +129,13 @@ A row is one button of at least 48 dp that reads out its date, time and mode. Mo
 
 On the JVM:
 
-- **`HistoryFlow`,** with a storage that can be held or fail: each page and its Back; every row of the messages table, in order; a late tap after the page, the session or the choice has changed; each of those changes raising the shield; two taps on Share send once; taps during a send do nothing; Back cancels reading but not a delete or a send; the number left out changing between the question and the yes; a delete asks first; the unfinished session finished or deleted under its page; the list ending with an error isn't followed again by itself.
+- **`HistoryFlow`,** with a storage that can be held or fail: each page and its Back; every row of the messages table, in order; a late tap after the page, the session or the choice has changed; each of those changes raising the shield; two taps on Share send once; taps during a send do nothing; Back cancels reading but not a delete or a send; the number left out changing between the question and the yes; a delete asks first; the unfinished session finished or deleted under its page; the list ending with an error isn't followed again by itself, but is when the start screen is opened again.
 - **What's sent:** one session is exactly `renderSession`, several exactly `renderRange`. Nothing reaches the sink except after a tap on Share or Copy, or a yes to leaving some out. Midnight between drawing and tapping sends nothing.
 - **`finishedBetween`:** an unreadable session outside the dates isn't reported, and one inside is.
 - **The days:** the first and last of 7 and 30, one and two days ahead, three days ahead, and the same result in two other time zones.
 - **The limit:** 40,000 and 40,001 units, with emoji.
 - **`ExportFiles`:** exact bytes, only its own folder emptied, writing and emptying at once, a full disk, and emptied after each kind of delete that worked.
-- **The words stay in:** a marker word in every field is in no `toString`, exception or message. `NoSavedStateTest` gets new bans, and loses none: `EXTRA_TEXT`, `EXTRA_STREAM` and `ClipboardManager` anywhere but `AndroidExportSink.kt`, and `FileProvider` anywhere but there and `ExportFileProvider.kt`. `ScreenStringsTest` gets every key above.
+- **The words stay in:** a marker word in every field is in no `toString`, exception or message. `NoSavedStateTest` gets new bans, and loses none: `EXTRA_TEXT`, `EXTRA_STREAM`, `ClipboardManager`, `setPrimaryClip` and Compose's own clipboard (`LocalClipboard`, `LocalClipboardManager`, `ClipEntry`) anywhere but `AndroidExportSink.kt`, and `FileProvider` anywhere but there and `ExportFileProvider.kt`. `ScreenStringsTest` gets every key above.
 
 On an emulator (API 36), with invented sessions, recorded in the PR: every page in light, dark and 200% text, turned, and after the app was killed; text shared and copied, with the clip seen to be marked sensitive, also when it's copied from Android's own share sheet; a file read by a throwaway receiver, with the grant and without it, and by a real app if the image has one that takes files; the file gone after the next export, a restart and a delete; no app to share to.
 
