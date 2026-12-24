@@ -18,10 +18,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.focusProperties
@@ -29,13 +27,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
-import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.isTraversalGroup
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import kotlinx.coroutines.delay
 
 private val PanelShape = RoundedCornerShape(20.dp)
 private val PanelLine = 1.5.dp
@@ -47,9 +43,8 @@ private val ScrimColor = Color(0x99000000)
  * what's on screen never goes to another one). Tapping outside the box answers no, with [onNo].
  * While it's open the keyboard is closed, focus leaves what's behind, and what's behind has its
  * semantics cleared, so a screen reader and a keyboard can only reach the question.
- * The system's back gesture is the screen's to send to [onNo], and counts at once. Touches do nothing for the
- * double-tap time after a question opens or closes, so the second tap of a double tap can't answer it, or reach
- * what was behind it.
+ * The system's back gesture is the screen's to send to [onNo], and counts at once. A [TapShield] over
+ * it keeps the second tap of a double tap from answering it, or reaching what was behind it.
  * [noText] is the main button.
  */
 @Suppress("LongParameterList") // Texts and state come in as parameters.
@@ -67,30 +62,17 @@ fun AskBox(
 ) {
     val focusManager = LocalFocusManager.current
     val keyboard = LocalSoftwareKeyboardController.current
-    val doubleTap = LocalViewConfiguration.current.doubleTapTimeoutMillis
-    var wasOpen by remember { mutableStateOf(open) }
-    var shielded by remember { mutableStateOf(false) }
-    // Set as it's drawn, not in an effect, so there's no frame without it.
-    if (wasOpen != open) {
-        wasOpen = open
-        shielded = true
-    }
     LaunchedEffect(open) {
         if (open) {
             focusManager.clearFocus(force = true)
             keyboard?.hide()
         }
-        delay(doubleTap)
-        shielded = false
     }
     Box(modifier.fillMaxSize()) {
         val behind = if (open) Modifier.focusProperties { canFocus = false }.clearAndSetSemantics {} else Modifier
         BlockFocus(open) { Box(behind) { content() } }
         if (open) {
             Overlay(question, detail, yesText, noText, onYes, onNo)
-        }
-        if (shielded) {
-            Box(Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { } })
         }
     }
 }

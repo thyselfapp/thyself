@@ -100,6 +100,6 @@ private val days = listOf("Monday", "Tuesday", "Wednesday", "Thursday", "Friday"
 
 private fun shortDate(d: LocalDate) = "${d.day} ${months[d.month.ordinal]} ${d.year}"
 
-private fun longDate(d: LocalDate) = "${days[d.dayOfWeek.ordinal]} ${shortDate(d)}"
+internal fun longDate(d: LocalDate) = "${days[d.dayOfWeek.ordinal]} ${shortDate(d)}"
 
 private fun LocalTime.clock() = "${hour.toString().padStart(2, '0')}:${minute.toString().padStart(2, '0')}"

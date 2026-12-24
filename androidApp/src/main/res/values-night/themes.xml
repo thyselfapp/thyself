@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.Thyself" parent="@android:style/Theme.Material.NoActionBar">
+        <!-- The app's own page colour, so the first frame isn't the platform's grey. Same as Theme.kt's. -->
+        <item name="android:windowBackground">#151A18</item>
+    </style>
+</resources>

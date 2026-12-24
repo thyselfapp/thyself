@@ -1,4 +1,51 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!--
+    The app's own words for the session screens, written for this project. Same rules as practice.xml: plain
+    apostrophes and quotes, an ampersand as &amp;, each string on one line. %1$s and %1$d are filled in by the screens.
+-->
 <resources>
     <string name="app_name">Thyself</string>
+
+    <string name="start_full">Full session</string>
+    <string name="start_full_time">20 to 30 minutes</string>
+    <string name="start_short">Short session</string>
+    <string name="start_short_time">About 5 minutes</string>
+    <string name="draft_continue">Continue your session</string>
+    <string name="draft_started">Started on %1$s</string>
+    <string name="draft_delete">Delete it</string>
+    <string name="draft_delete_ask">Delete this session? What you wrote in it will be gone.</string>
+
+    <string name="back">Back</string>
+    <string name="next">Next</string>
+    <string name="add">Add</string>
+    <string name="save">Save</string>
+    <string name="finish">Finish</string>
+    <string name="cancel">Cancel</string>
+
+    <string name="part_of">Question %1$d of 3</string>
+    <string name="part_last">Last part</string>
+    <string name="finish_ask">Finish this session? You won't be able to change it afterwards.</string>
+    <string name="finished">Session saved.</string>
+
+    <string name="fragment_edit">Change "%1$s"</string>
+    <string name="fragment_remove">Remove</string>
+    <string name="fragment_remove_ask">Remove this? What you wrote about it will be gone too.</string>
+    <string name="fragment_has_writing">You wrote about this</string>
+    <string name="fragment_field">A word or two</string>
+    <string name="two_chosen">That's two. To choose another, put one back.</string>
+
+    <string name="not_saved_full">Your phone is out of space, so your latest changes aren't saved yet. They're still here.</string>
+    <string name="not_saved">Your latest changes aren't saved yet. They're still here.</string>
+    <string name="cannot_start">The session couldn't be started.</string>
+    <string name="cannot_finish">The session couldn't be finished. What you wrote is still here.</string>
+    <string name="cannot_delete">The session couldn't be deleted.</string>
+    <string name="cannot_open">Your sessions couldn't be opened.</string>
+    <string name="try_again">Try again</string>
+    <string name="draft_unreadable">Your unfinished session can't be read. You can delete it and start another.</string>
+    <string name="damaged">The file with your sessions is damaged and can't be opened.</string>
+    <string name="damaged_open">The file with your sessions is damaged, so your latest changes can't be saved to it. They're still here.</string>
+    <string name="damaged_new">Start a new file</string>
+    <string name="damaged_ask">Start a new file? Thyself can't open the damaged one, so the sessions in it won't be shown any more. It stays on this phone until you uninstall Thyself or clear its data.</string>
+    <string name="damaged_ask_open">Start a new file? This session goes on in it. Thyself can't open the damaged one, so the older sessions won't be shown any more. It stays on this phone until you uninstall Thyself or clear its data.</string>
+    <string name="newer">Your sessions were saved by a newer version of Thyself. Update the app to open them.</string>
 </resources>
