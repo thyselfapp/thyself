@@ -37,6 +37,13 @@ class LayoutTest {
     }
 
     @Test
+    fun aMessageComingOrGoingMovesWhatIsUnderIt() {
+        val start = FlowState(screen = Screen.START)
+        assertNotEquals(start.layout, start.copy(readFailed = true).layout)
+        assertNotEquals(start.layout, start.copy(finished = true).layout)
+    }
+
+    @Test
     fun typingIsNotAndIsNotSaid() {
         val typed = with(listing.copy(listing = ListingField("kettle")))
         assertEquals(state.layout, typed.layout)

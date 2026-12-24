@@ -8,15 +8,21 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -106,21 +112,33 @@ private fun Listing(state: FlowState, writing: Writing, flow: SessionFlow, newes
     val fieldShown = editing != null || writing.session.canAddFragment(question, "x")
 
     ListingHeader(question, notes.text, upsetStart = question == Question.UPSET && notes.fragments.isEmpty())
-    // The field can be out of sight above the fragments: focus brings it into view, with the keyboard.
+    // The field can be out of sight above the fragments, with or without focus, also for the one being changed already.
     val focus = remember { FocusRequester() }
-    LaunchedEffect(editing) { if (editing != null) focus.requestFocus() }
+    val view = remember { BringIntoViewRequester() }
+    val keyboard = LocalSoftwareKeyboardController.current
+    var chipTaps by remember { mutableStateOf(0) }
+    LaunchedEffect(editing, chipTaps) {
+        if (editing != null) {
+            focus.requestFocus()
+            keyboard?.show()
+            view.bringIntoView()
+        }
+    }
     if (fieldShown) {
         WordField(
             value = { newest().writing?.takeIf { it.at == at }?.listing?.text.orEmpty() },
             onValueChange = { flow.listingTextChanged(at, it) },
             label = stringResource(Res.string.fragment_field),
-            modifier = Modifier.fillMaxWidth().focusRequester(focus),
+            modifier = Modifier.fillMaxWidth().bringIntoViewRequester(view).focusRequester(focus),
             readOnly = !state.idle,
             onAction = { flow.addOrSave(at) },
         )
         FieldButtons(at, editing != null, flow)
     }
-    FragmentChips(notes.fragments, at, flow)
+    FragmentChips(notes.fragments) {
+        flow.editFragment(at, it)
+        chipTaps++
+    }
     return fieldShown
 }
 
@@ -168,7 +186,7 @@ private fun FieldButtons(at: At, editing: Boolean, flow: SessionFlow) {
 /** The fragments so far, in the order they were added. Tapping one changes it in the field. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun FragmentChips(fragments: List<Fragment>, at: At, flow: SessionFlow) {
+private fun FragmentChips(fragments: List<Fragment>, onTap: (id: String) -> Unit) {
     FlowRow(
         Modifier.fillMaxWidth().padding(top = 20.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -178,7 +196,7 @@ private fun FragmentChips(fragments: List<Fragment>, at: At, flow: SessionFlow) 
             key(fragment.id) {
                 Chip(
                     fragment.text,
-                    { flow.editFragment(at, fragment.id) },
+                    { onTap(fragment.id) },
                     label = stringResource(Res.string.fragment_edit, fragment.text),
                 )
             }
