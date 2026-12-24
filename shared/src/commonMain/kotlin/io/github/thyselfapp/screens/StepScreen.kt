@@ -101,6 +101,9 @@ internal fun StepScreen(state: FlowState, writing: Writing, flow: SessionFlow, n
     }
 }
 
+/** One tap on a fragment. Not a data class: a second tap on the same one is another tap. */
+private class ChipTap(val id: String)
+
 /** Draws a listing step, and says whether its field is there. */
 @Composable
 private fun Listing(state: FlowState, writing: Writing, flow: SessionFlow, newest: () -> FlowState): Boolean {
@@ -117,13 +120,12 @@ private fun Listing(state: FlowState, writing: Writing, flow: SessionFlow, newes
     val focus = remember { FocusRequester() }
     val view = remember { BringIntoViewRequester() }
     val keyboard = LocalSoftwareKeyboardController.current
-    var tapped by remember { mutableStateOf<String?>(null) }
-    LaunchedEffect(tapped, editing) {
-        if (tapped != null && tapped == editing) {
+    var tap by remember { mutableStateOf<ChipTap?>(null) }
+    LaunchedEffect(tap, editing) {
+        if (editing != null && tap?.id == editing) {
             focus.requestFocus()
             keyboard?.show()
             view.bringIntoView()
-            tapped = null
         }
     }
     if (fieldShown) {
@@ -139,7 +141,7 @@ private fun Listing(state: FlowState, writing: Writing, flow: SessionFlow, newes
     }
     FragmentChips(notes.fragments) {
         flow.editFragment(at, it)
-        tapped = it
+        tap = ChipTap(it)
     }
     return fieldShown
 }
