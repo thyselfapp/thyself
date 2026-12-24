@@ -4,7 +4,9 @@ plugins {
     alias(libs.plugins.kotlin.multiplatform)
     alias(libs.plugins.android.kotlin.multiplatform.library)
     alias(libs.plugins.kotlin.compose)
+    alias(libs.plugins.kotlin.serialization)
     alias(libs.plugins.compose.multiplatform)
+    alias(libs.plugins.sqldelight)
 }
 
 kotlin {
@@ -27,6 +29,9 @@ kotlin {
     if (providers.gradleProperty("thyself.ios").orNull == "true") {
         iosArm64()
         iosSimulatorArm64()
+        sourceSets.iosMain.dependencies {
+            implementation(libs.sqldelight.native.driver)
+        }
     }
 
     sourceSets {
@@ -37,9 +42,32 @@ kotlin {
             implementation(libs.compose.components.resources)
             // Its types are in the session's public API.
             api(libs.kotlinx.datetime)
+            // Its Flow and scope types are in the store's public API.
+            api(libs.kotlinx.coroutines.core)
+            implementation(libs.kotlinx.serialization.json)
+            implementation(libs.sqldelight.coroutines)
+        }
+        androidMain.dependencies {
+            implementation(libs.sqldelight.android.driver)
         }
         commonTest.dependencies {
             implementation(libs.kotlin.test)
+            implementation(libs.kotlinx.coroutines.test)
+        }
+        // The tests' database. It brings native libraries, so it stays out of the app.
+        getByName("androidHostTest").dependencies {
+            implementation(libs.sqldelight.sqlite.driver)
+        }
+    }
+}
+
+sqldelight {
+    databases {
+        create("ThyselfDatabase") {
+            packageName = "io.github.thyselfapp.db"
+            // Each released schema is kept as a .db file here, and migrations are checked against them.
+            schemaOutputDirectory = file("src/commonMain/sqldelight/databases")
+            verifyMigrations = true
         }
     }
 }
