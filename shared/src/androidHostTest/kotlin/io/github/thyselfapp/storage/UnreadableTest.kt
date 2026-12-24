@@ -113,6 +113,23 @@ class UnreadableTest : StoreTest() {
     }
 
     @Test
+    fun anAbsurdStartDoesNotHideTheOthers() {
+        val good = rich().withId("good").finished()
+        run { store().start(good.copy(finishedAt = null)) }
+        run { store().save(good) }
+        for (start in listOf(Long.MAX_VALUE, Long.MIN_VALUE)) {
+            val id = finishedWith("odd")
+            sql("UPDATE session SET startedAtMillis = ? WHERE id = ?", start, id)
+            val before = savedRow(id)
+            assertEquals(setOf("good", id), run { store().history().first() }.map { it.id }.toSet())
+            val export = run { store().finishedBetween(LocalDate.parse("2000-01-01"), LocalDate.parse("2100-01-01")) }
+            assertEquals(listOf(good), export.sessions)
+            assertEquals(before, savedRow(id))
+            run { store().delete(id) }
+        }
+    }
+
+    @Test
     fun anUnreadableDraftIsReportedByIdBlocksANewOneAndCanBeDeleted() {
         val s = newSession(Mode.SHORT)
         run { store().start(s) }
