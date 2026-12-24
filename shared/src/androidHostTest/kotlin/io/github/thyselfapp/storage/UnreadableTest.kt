@@ -1,5 +1,3 @@
-@file:Suppress("MagicNumber")
-
 package io.github.thyselfapp.storage
 
 import io.github.thyselfapp.session.Mode
@@ -73,7 +71,7 @@ class UnreadableTest : StoreTest() {
             assertKind(Kind.UNREADABLE) { store().session(id) }
             assertEquals(good, run { store().session("good") }, name)
             assertTrue(run { store().history().first() }.any { it.id == id }, name)
-            val export = run { store().finishedBetween(LocalDate(2000, 1, 1), LocalDate(2100, 1, 1)) }
+            val export = run { store().finishedBetween(LocalDate.parse("2000-01-01"), LocalDate.parse("2100-01-01")) }
             assertEquals(listOf(id), export.unreadable, name)
             assertEquals(listOf("good"), export.sessions.map { it.id }, name)
             assertEquals(before, savedRow(id), name)
@@ -89,6 +87,9 @@ class UnreadableTest : StoreTest() {
             "offset too big" to ("offsetSeconds" to 99_999L),
             "offset too small" to ("offsetSeconds" to -99_999L),
         )
+        val good = rich().withId("good").finished()
+        run { store().start(good.copy(finishedAt = null)) }
+        run { store().save(good) }
         for ((name, change) in columns) {
             val id = finishedWith("odd")
             sql("UPDATE session SET ${change.first} = ? WHERE id = ?", change.second, id)
@@ -96,16 +97,18 @@ class UnreadableTest : StoreTest() {
             assertKind(Kind.UNREADABLE) { store().session(id) }
             val entry = run { store().history().first() }.single { it.id == id }
             assertIs<HistoryEntry.Unreadable>(entry, name)
-            assertEquals(LocalDate(2026, 12, 8), entry.date, name)
+            assertEquals(LocalDate.parse("2026-12-08"), entry.date, name)
             assertEquals(
                 listOf(id),
                 run {
-                    store().finishedBetween(LocalDate(2026, 12, 8), LocalDate(2026, 12, 8))
+                    store().finishedBetween(LocalDate.parse("2026-12-08"), LocalDate.parse("2026-12-08"))
                 }.unreadable,
                 name,
             )
+            assertEquals(good, run { store().session("good") }, name)
             assertEquals(before, savedRow(id), name)
             run { store().delete(id) }
+            assertEquals(emptyList(), savedRow(id), name)
         }
     }
 

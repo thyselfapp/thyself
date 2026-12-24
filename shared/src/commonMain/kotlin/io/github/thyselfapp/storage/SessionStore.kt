@@ -16,6 +16,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.merge
@@ -72,6 +73,9 @@ internal class Connection(private val source: DatabaseSource) {
     /** Changes when the database in use stops being it, so that whoever is following it stops too. */
     val epoch = MutableStateFlow(0)
 
+    /** Changes when the same file is opened again. Whoever is following it carries on with the new driver. */
+    val reopened = MutableStateFlow(0)
+
     fun queries(): SessionQueries {
         stuck?.let { throw StorageException(it) }
         queries?.let { return it }
@@ -92,11 +96,22 @@ internal class Connection(private val source: DatabaseSource) {
         return error
     }
 
-    fun setAside() {
-        if (stuck != Kind.DAMAGED) throw StorageException(Kind.OTHER)
+    /** The next call opens the file again. */
+    fun reopen() {
+        if (stuck != null || driver == null) return
+        close()
+        reopened.update { it + 1 }
+    }
+
+    private fun close() {
         runCatching { driver?.close() }
         driver = null
         queries = null
+    }
+
+    fun setAside() {
+        if (stuck != Kind.DAMAGED) throw StorageException(Kind.OTHER)
+        close()
         source.setAside()
         stuck = null
         epoch.update { it + 1 }
@@ -112,6 +127,8 @@ class SessionStore internal constructor(source: DatabaseSource, io: CoroutineDis
 
     // Everything here is in one transaction. A failed rollback can replace the error that caused it
     // (SQLite rolls back by itself when the disk is full), so the first error is the one that's kept.
+    // Android's driver then still thinks it's in that transaction: from then on nothing is one, and the history
+    // isn't told of changes. So a transaction that couldn't be ended means a new driver.
     @Suppress("TooGenericExceptionCaught") // Whatever it is becomes a StorageException.
     private suspend fun <T> inTransaction(body: SessionQueries.() -> T): T = withContext(dispatcher) {
         var first: Throwable? = null
@@ -126,7 +143,9 @@ class SessionStore internal constructor(source: DatabaseSource, io: CoroutineDis
                 }
             }
         } catch (e: Throwable) {
-            throw connection.translate(first ?: e)
+            val error = runCatching { connection.translate(first ?: e) }
+            if (e !== first) connection.reopen()
+            throw error.getOrThrow()
         }
     }
 
@@ -160,14 +179,25 @@ class SessionStore internal constructor(source: DatabaseSource, io: CoroutineDis
     suspend fun session(id: String): Session? = inTransaction { read(id) }
 
     /** Newest first. Ends with an error if any call finds the file damaged; collecting it again starts it over. */
+    @OptIn(ExperimentalCoroutinesApi::class)
     fun history(): Flow<List<HistoryEntry>> = flow {
         // Read together on the dispatcher, so that the epoch is this database's and not the one before.
-        val (q, epoch) = inStore { connection.queries() to connection.epoch.value }
-        val entries = q.finishedHeaders(::entry).asFlow().mapToList(dispatcher).map { it.sortedForHistory() }
+        val epoch = inStore {
+            connection.queries()
+            connection.epoch.value
+        }
+        val entries = connection.reopened.flatMapLatest { entries(epoch, it) }
         val stopped = connection.epoch.filter { it != epoch }
             .map<Int, List<HistoryEntry>> { throw StorageException(Kind.DAMAGED) }
         emitAll(merge(entries, stopped).catch { e -> throw withContext(dispatcher) { connection.translate(e, epoch) } })
     }
+
+    // Until the file is opened again. An error from the closed driver says nothing about the new one.
+    private fun entries(epoch: Int, reopened: Int) = flow {
+        // In another epoch it's another file, and history() is about to end.
+        val q = inStore { if (connection.epoch.value == epoch) connection.queries() else null } ?: return@flow
+        emitAll(q.finishedHeaders(::entry).asFlow().mapToList(dispatcher).map { it.sortedForHistory() })
+    }.catch { e -> if (connection.reopened.value == reopened) throw e }
 
     /** Sessions that started on those dates, by their own offsets. A row with no date it can have is unreadable. */
     suspend fun finishedBetween(from: LocalDate, to: LocalDate): Export = inTransaction {

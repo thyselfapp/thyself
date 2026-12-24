@@ -1,5 +1,3 @@
-@file:Suppress("MagicNumber")
-
 package io.github.thyselfapp.storage
 
 import io.github.thyselfapp.session.Mode
@@ -37,6 +35,7 @@ class PrivacyAndSizeTest : StoreTest() {
         assertFalse(File(dir, "thyself.db-journal").let { it.exists() && contains(it, MARKER) })
     }
 
+    @Suppress("MagicNumber") // Sizes, positions and offsets that only this uses.
     @Test
     fun aDocumentOfSeveralPiecesReadsBackWholeWithAnEmojiWhereTwoMeet() {
         val base = newSession().addFragment(Question.ANXIOUS, "x", "f0").choose("f0")
@@ -61,6 +60,7 @@ class PrivacyAndSizeTest : StoreTest() {
         assertEquals(s, run { store().session(s.id) })
     }
 
+    @Suppress("MagicNumber") // Sizes, positions and offsets that only this uses.
     @Test
     fun noUserTextIsInAnyErrorItsMessageItsCauseItsSuppressedOrItsStackTrace() {
         val s = newSession().addFragment(Question.ANXIOUS, MARKER, "f0")
@@ -72,7 +72,12 @@ class PrivacyAndSizeTest : StoreTest() {
             { store.start(s.copy(finishedAt = null).addFragment(Question.UPSET, MARKER, "f1")) },
             { store.save(s.copy(finishedAt = null)) },
             { store.session(s.id) },
-            { store.finishedBetween(kotlinx.datetime.LocalDate(2000, 1, 1), kotlinx.datetime.LocalDate(2100, 1, 1)) },
+            {
+                store.finishedBetween(
+                    kotlinx.datetime.LocalDate.parse("2000-01-01"),
+                    kotlinx.datetime.LocalDate.parse("2100-01-01"),
+                )
+            },
         ).mapNotNull { runCatching { run { it() } }.exceptionOrNull() }.toMutableList()
         val d = newSession().addFragment(Question.UPSET, MARKER, "g0").choose("g0")
         run { store().start(d) }

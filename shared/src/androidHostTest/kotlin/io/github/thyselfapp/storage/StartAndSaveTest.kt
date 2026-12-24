@@ -1,5 +1,3 @@
-@file:Suppress("MagicNumber")
-
 package io.github.thyselfapp.storage
 
 import io.github.thyselfapp.session.newSession

@@ -1,5 +1,3 @@
-@file:Suppress("MagicNumber")
-
 package io.github.thyselfapp.storage
 
 import io.github.thyselfapp.session.Question
@@ -39,6 +37,7 @@ class OpeningTest : StoreTest() {
         assertEquals(s, run { store().session(s.id) })
     }
 
+    @Suppress("MagicNumber") // Sizes, positions and offsets that only this uses.
     @Test
     fun aFileThatIsNotADatabaseIsDamagedAndKept() {
         for (bytes in listOf("hello, this is not a database".toByteArray(), ByteArray(4096) { (it % 251).toByte() })) {
@@ -48,6 +47,7 @@ class OpeningTest : StoreTest() {
         }
     }
 
+    @Suppress("MagicNumber") // Sizes, positions and offsets that only this uses.
     @Test
     fun withAJournalBesideItSqliteDecidesIfTheFileIsDamaged() {
         checkHeader(ByteArray(HEADER_SIZE), 4096, hasJournal = true, appVersion = 1)

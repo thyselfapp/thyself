@@ -1,5 +1,3 @@
-@file:Suppress("MagicNumber", "InjectDispatcher")
-
 package io.github.thyselfapp.storage
 
 import app.cash.sqldelight.db.QueryResult
@@ -17,11 +15,16 @@ import kotlin.test.AfterTest
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 
+// SQLite's own result codes.
+private const val SQLITE_CORRUPT = 11
+private const val SQLITE_FULL = 13
+private const val SQLITE_NOTADB = 26
+
 internal fun jdbcKind(e: Throwable): Kind {
     val codes = e.withCausesAndSuppressed().filterIsInstance<java.sql.SQLException>().map { it.errorCode and 0xff }
     return when {
-        13 in codes -> Kind.FULL
-        11 in codes || 26 in codes -> Kind.DAMAGED
+        SQLITE_FULL in codes -> Kind.FULL
+        SQLITE_CORRUPT in codes || SQLITE_NOTADB in codes -> Kind.DAMAGED
         else -> Kind.OTHER
     }
 }
@@ -31,6 +34,10 @@ open class StoreTest {
     protected val dir: File = Files.createTempDirectory("thyself-store").toFile()
     protected val file = File(dir, "thyself.db")
 
+    /** How often a store has opened the file. */
+    @Volatile
+    protected var opened = 0
+
     @AfterTest
     fun deleteDir() {
         dir.deleteRecursively()
@@ -39,6 +46,7 @@ open class StoreTest {
     internal fun source(secureDelete: Boolean = true, maxPages: Int? = null) = FileDatabaseSource(
         file,
         {
+            opened++
             val properties = Properties().apply {
                 setProperty("secure_delete", secureDelete.toString())
                 maxPages?.let { setProperty("max_page_count", it.toString()) }
@@ -58,12 +66,14 @@ open class StoreTest {
     )
 
     /** A new store each time: the same file, as after a restart. */
+    @Suppress("InjectDispatcher") // The tests use real files, so the real one.
     protected fun store(secureDelete: Boolean = true, maxPages: Int? = null) =
         SessionStore(source(secureDelete, maxPages), Dispatchers.IO)
 
     protected fun storeOn(io: CoroutineDispatcher) = SessionStore(source(), io)
 
     /** A store whose every attempt to open runs out of memory. */
+    @Suppress("InjectDispatcher") // The tests use real files, so the real one.
     protected fun storeWithoutMemory() =
         SessionStore(FileDatabaseSource(file, { throw OutOfMemoryError() }, ::jdbcKind), Dispatchers.IO)
 
@@ -90,6 +100,7 @@ open class StoreTest {
             }
         }
 
+    @Suppress("MagicNumber") // Sizes, positions and offsets that only this uses.
     protected fun savedRow(id: String) = rows(
         "SELECT id, startedAtMillis, offsetSeconds, mode, finishedAtMillis, notes FROM session WHERE id = '$id'",
     ) { r ->

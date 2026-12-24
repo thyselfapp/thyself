@@ -1,5 +1,3 @@
-@file:Suppress("MagicNumber")
-
 package io.github.thyselfapp.storage
 
 import io.github.thyselfapp.session.Mode
@@ -66,6 +64,7 @@ class SessionStoreTest : StoreTest() {
         assertEquals(emptyList(), lone)
     }
 
+    @Suppress("MagicNumber") // Sizes, positions and offsets that only this uses.
     @Test
     fun theTimesAreStoredToTheMillisecondAndTheOffsetAsSeconds() {
         val at = Instant.parse("2026-12-08T07:12:00.123456789Z")

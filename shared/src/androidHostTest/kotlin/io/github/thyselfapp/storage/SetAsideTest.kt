@@ -1,5 +1,3 @@
-@file:Suppress("MagicNumber")
-
 package io.github.thyselfapp.storage
 
 import io.github.thyselfapp.session.newSession
@@ -16,6 +14,7 @@ import kotlin.test.assertTrue
 class SetAsideTest : StoreTest() {
     private fun writeSomething() = newSession().also { run { store().start(it) } }
 
+    @Suppress("MagicNumber") // Sizes, positions and offsets that only this uses.
     @Test
     fun setAsideKeepsTheBytesAndTheAppCanSaveAgain() {
         writeSomething()
@@ -43,6 +42,7 @@ class SetAsideTest : StoreTest() {
         assertFalse(File(dir, "thyself.db.damaged-1").exists())
     }
 
+    @Suppress("MagicNumber") // Sizes, positions and offsets that only this uses.
     @Test
     fun tryingAgainHalfWayKeepsTheFileWithItsJournal() {
         file.writeBytes(ByteArray(300) { 7 })
@@ -54,6 +54,7 @@ class SetAsideTest : StoreTest() {
         assertContentEquals(byteArrayOf(1), File(dir, "thyself.db.damaged-1-journal").readBytes())
     }
 
+    @Suppress("MagicNumber") // Sizes, positions and offsets that only this uses.
     @Test
     fun aJournalLeftHalfWayIsNotOverwrittenByANewerOne() {
         file.writeBytes(ByteArray(300) { 7 })
@@ -67,6 +68,7 @@ class SetAsideTest : StoreTest() {
         assertTrue(File(dir, "thyself.db.damaged-2").exists())
     }
 
+    @Suppress("MagicNumber") // Sizes, positions and offsets that only this uses.
     @Test
     fun aLateErrorFromTheOldFileDoesNotStopTheNewOne() {
         file.writeBytes(ByteArray(300) { 7 })
@@ -79,6 +81,7 @@ class SetAsideTest : StoreTest() {
         assertNull(connection.queries().draftId().executeAsOneOrNull())
     }
 
+    @Suppress("MagicNumber") // Sizes, positions and offsets that only this uses.
     @Test
     fun aSecondSetAsideDoesNotOverwriteTheFirst() {
         repeat(2) {
