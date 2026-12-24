@@ -12,6 +12,8 @@ import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.contextmenu.data.TextContextMenuKeys
+import androidx.compose.foundation.text.contextmenu.modifier.filterTextContextMenuComponents
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
@@ -133,7 +135,11 @@ private fun TextEntry(
             own = edit.own
             edit.report?.let(onValueChange)
         },
-        modifier = modifier.fillMaxWidth().focusAllowed().onPreviewKeyEvent { event ->
+        // Autofill services are offered nothing, so the text menu doesn't offer them either: asked for from there,
+        // Android gives a service the field, whatever the window says.
+        modifier = modifier.fillMaxWidth().filterTextContextMenuComponents {
+            it.key != TextContextMenuKeys.AutofillKey
+        }.focusAllowed().onPreviewKeyEvent { event ->
             // A field of several lines would take Tab as a tab character, and a keyboard could never leave it.
             val tab = !singleLine && event.key == Key.Tab && !event.isCtrlPressed && !event.isAltPressed &&
                 !event.isMetaPressed

@@ -26,8 +26,10 @@ class MainActivity : ComponentActivity() {
         decor.importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             decor.importantForContentCapture = View.IMPORTANT_FOR_CONTENT_CAPTURE_NO_EXCLUDE_DESCENDANTS
-        } else if (Build.VERSION.SDK_INT == Build.VERSION_CODES.Q) {
-            @Suppress("DEPRECATION") // Deprecated only from API 37, and the only way on Android 10.
+        }
+        // Compose gives the capture service its text itself, whatever the window says. Only this stops it.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            @Suppress("DEPRECATION") // Deprecated only from API 37, and nothing else stops Compose's text.
             getSystemService(ContentCaptureManager::class.java)?.setContentCaptureEnabled(false)
         }
     }
