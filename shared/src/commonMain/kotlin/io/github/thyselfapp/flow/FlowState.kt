@@ -178,8 +178,18 @@ internal fun FlowState.noted(kind: Kind) =
     if (file == null && (kind == Kind.DAMAGED || kind == Kind.NEWER)) copy(file = kind) else this
 
 /** What there is to tap, as far as a tap can change it. It has no words in it. See [layout]. */
-data class Layout(val screen: Screen, val message: Message?, val ask: Ask?, val at: At?, val fragments: Int)
+data class Layout(
+    val screen: Screen,
+    val message: Message?,
+    val ask: Ask?,
+    val at: At?,
+    val fragments: Int,
+    val chosen: List<String>,
+)
 
-/** When this changes, something else can be under the finger. Typing and choosing a fragment don't change it. */
-val FlowState.layout
-    get() = Layout(screen, message, ask, writing?.at, writing?.session?.notes.orEmpty().sumOf { it.fragments.size })
+/** When this changes, something else can be under the finger. Typing doesn't change it. */
+val FlowState.layout: Layout
+    get() {
+        val fragments = writing?.session?.notes.orEmpty().flatMap { it.fragments }
+        return Layout(screen, message, ask, writing?.at, fragments.size, fragments.filter { it.chosen }.map { it.id })
+    }

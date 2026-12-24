@@ -1,10 +1,12 @@
 package io.github.thyselfapp.screens
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.key
@@ -83,33 +85,36 @@ private fun ChoiceChips(writing: Writing, flow: SessionFlow) {
     val two = !short && on.count { it.chosen } >= CHOSEN_AT_MOST
     val groups = writing.session.notes.map { it.text to it.fragments.filter { f -> on.any { o -> o.id == f.id } } }
         .filter { it.second.isNotEmpty() }
-    for ((title, fragments) in groups) {
-        if (short) {
-            BasicText(
-                title,
-                style = Thyself.type.small.copy(color = colors.quiet),
-                modifier = Modifier.padding(top = 20.dp).semantics { heading() },
-            )
-        }
-        FlowRow(
-            Modifier.fillMaxWidth().padding(top = if (short) 8.dp else 20.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            for (fragment in fragments) {
-                key(fragment.id) {
-                    Chip(
-                        fragment.text,
-                        { flow.toggleChosen(writing.at, fragment.id) },
-                        kind = if (short) ChipKind.OneOf else ChipKind.Choice,
-                        chosen = fragment.chosen,
-                        enabled = !two || fragment.chosen,
-                        mark = if (!fragment.chosen && fragment.hasWriting()) {
-                            stringResource(Res.string.fragment_has_writing)
-                        } else {
-                            null
-                        },
-                    )
+    // In a short session one is chosen out of all of them, whatever question they came from.
+    Column(if (short) Modifier.selectableGroup() else Modifier) {
+        for ((title, fragments) in groups) {
+            if (short) {
+                BasicText(
+                    title,
+                    style = Thyself.type.small.copy(color = colors.quiet),
+                    modifier = Modifier.padding(top = 20.dp).semantics { heading() },
+                )
+            }
+            FlowRow(
+                Modifier.fillMaxWidth().padding(top = if (short) 8.dp else 20.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                for (fragment in fragments) {
+                    key(fragment.id) {
+                        Chip(
+                            fragment.text,
+                            { flow.toggleChosen(writing.at, fragment.id) },
+                            kind = if (short) ChipKind.OneOf else ChipKind.Choice,
+                            chosen = fragment.chosen,
+                            enabled = !two || fragment.chosen,
+                            mark = if (!fragment.chosen && fragment.hasWriting()) {
+                                stringResource(Res.string.fragment_has_writing)
+                            } else {
+                                null
+                            },
+                        )
+                    }
                 }
             }
         }
