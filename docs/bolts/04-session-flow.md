@@ -95,7 +95,7 @@ If the phone kills the app between 2 and 3, what was only on screen is lost. Not
 ### The user's words stay in the app
 
 - **Not in saved instance state,** which Android keeps outside the app: no screen uses `rememberSaveable`, `rememberTextFieldState`, a `Saver`, `SavedStateHandle` or `onSaveInstanceState`. After the process is killed, everything comes from the database.
-- **Not to autofill or Android's content capture.** `MainActivity.onCreate` sets `IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS` on the window's decor view and, from Android 11, `IMPORTANT_FOR_CONTENT_CAPTURE_NO_EXCLUDE_DESCENDANTS`. On Android 10, which lacks the second, it calls `ContentCaptureManager.setContentCaptureEnabled(false)`, with its deprecation warning suppressed on that line: it's deprecated only from API 37. Bolt 7's `FLAG_SECURE` comes on top.
+- **Not to autofill or Android's content capture.** `MainActivity.onCreate` sets `IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS` on the window's decor view and, from Android 11, `IMPORTANT_FOR_CONTENT_CAPTURE_NO_EXCLUDE_DESCENDANTS`. That isn't enough for content capture, because Compose hands its text to the service itself, whatever the window says. So from Android 10 on it also calls `ContentCaptureManager.setContentCaptureEnabled(false)`, with its deprecation warning suppressed on that line: it's deprecated only from API 37. The fields' text menu has no Autofill item: asked for from there, Android would give a service the field in spite of the window's setting. Bolt 7's `FLAG_SECURE` comes on top.
 - Not in logs, as everywhere.
 - The clipboard, and whatever else Android offers for selected text, gets only what the user selects and sends there themself, as in any app. The app never writes to it in this bolt. REVIEW.md's rule on the sensitive flag is about what the app copies, which starts in bolt 5.
 - What the keyboard may learn, and screenshots, are bolt 7's.
@@ -161,7 +161,7 @@ On an emulator (API 36), recorded in the PR with screenshots of invented content
 - Turning the phone, going to the background and being killed, at each kind of step.
 - Font size at 200%, light and dark, and a small phone with the keyboard open.
 - The accessibility tree: every control has a role and a label.
-- **The words stay in,** each checked with a marker word typed in every field: the activity's saved state, written out as a parcel in a debug harness that isn't committed, doesn't have it; a test autofill service is offered no fields; and from Android 11 the content capture setting is read back from the decor view.
+- **The words stay in,** each checked with a marker word typed in every field: the activity's saved state, written out as a parcel in a debug harness that isn't committed, doesn't have it; a test autofill service is offered no fields, by itself or from the text menu; and a test content capture service gets no events, while it does get the words with the protection taken out.
 
 ## Protected changes this spec covers
 
