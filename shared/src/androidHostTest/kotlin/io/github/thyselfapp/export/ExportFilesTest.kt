@@ -13,6 +13,7 @@ import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
+import kotlin.test.assertNotEquals
 import kotlin.test.assertTrue
 
 private const val NAME = "thyself-2026-12-08.md"
@@ -24,7 +25,7 @@ class ExportFilesTest {
     private val folder = File(cache, "exports")
     private val files = ExportFiles(folder)
 
-    private fun names() = folder.list().orEmpty().toList()
+    private fun names() = folder.walk().filter { it.isFile }.map { it.name }.toList()
 
     @AfterTest
     fun cleanUp() {
@@ -35,7 +36,8 @@ class ExportFilesTest {
     fun theFileHasTheExactBytesUnderItsName() {
         val text = "# Zoë\r\n\nan invented worry \uD83D\uDE00\n"
         val file = files.write(NAME, text)
-        assertEquals(File(folder, NAME), file)
+        assertEquals(NAME, file.name)
+        assertEquals(folder, file.parentFile.parentFile)
         assertContentEquals(text.toByteArray(Charsets.UTF_8), file.readBytes())
         assertEquals(listOf(NAME), names())
     }
@@ -45,6 +47,16 @@ class ExportFilesTest {
         files.write(NAME, "an invented worry")
         files.write("thyself-2026-12-09.md", "another")
         assertEquals(listOf("thyself-2026-12-09.md"), names())
+    }
+
+    @Test
+    fun anotherWithTheSameNameIsNotWhereTheFirstWas() {
+        val first = files.write(NAME, "an invented worry")
+        val second = files.write(NAME, "another")
+        assertNotEquals(first, second)
+        assertFalse(first.exists())
+        assertEquals("another", second.readText())
+        assertEquals(1, folder.list()?.size)
     }
 
     @Test
