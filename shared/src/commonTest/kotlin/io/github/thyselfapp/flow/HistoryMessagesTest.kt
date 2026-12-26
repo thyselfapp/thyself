@@ -58,6 +58,12 @@ class HistoryMessagesTest {
     fun theMessagesThatPassHaveTheirOwnNotice() {
         assertEquals(HistoryMessage.SESSION_GONE, list.copy(notice = HistoryNotice.GONE).message)
         assertEquals(HistoryMessage.SESSION_DELETED, list.copy(notice = HistoryNotice.DELETED).message)
+        assertEquals(HistoryMessage.CACHE_FULL, reading.copy(notice = HistoryNotice.CACHE_FULL).message)
+        assertEquals(HistoryMessage.CANNOT_SHARE, reading.copy(notice = HistoryNotice.CANNOT_SHARE).message)
+        assertEquals(HistoryMessage.CANNOT_COPY, reading.copy(notice = HistoryNotice.CANNOT_COPY).message)
+        assertEquals(HistoryMessage.COPY_TOO_LONG, reading.copy(notice = HistoryNotice.COPY_TOO_LONG).message)
+        assertEquals(HistoryMessage.NONE_READABLE, reading.copy(notice = HistoryNotice.NONE_READABLE).message)
+        assertEquals(HistoryMessage.COPIED_OLDER, reading.copy(notice = HistoryNotice.COPIED_OLDER).message)
     }
 
     private fun marked(word: String): Session {
@@ -84,6 +90,7 @@ class HistoryMessagesTest {
         val texts = listOf(
             h.state.toString(),
             h.state.at.toString(),
+            h.state.layout.toString(),
             h.state.message.toString(),
             h.state.months.toString(),
             h.state.session.toString(),

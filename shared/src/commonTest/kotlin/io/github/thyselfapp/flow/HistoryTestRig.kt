@@ -1,11 +1,15 @@
 package io.github.thyselfapp.flow
 
+import io.github.thyselfapp.export.ExportOutcome
+import io.github.thyselfapp.export.ExportSink
+import io.github.thyselfapp.export.ExportText
 import io.github.thyselfapp.session.Mode
 import io.github.thyselfapp.session.Question
 import io.github.thyselfapp.session.Session
 import io.github.thyselfapp.session.newSession
 import io.github.thyselfapp.session.t0
 import io.github.thyselfapp.session.withFragment
+import io.github.thyselfapp.storage.Export
 import io.github.thyselfapp.storage.HistoryEntry
 import io.github.thyselfapp.storage.StorageException
 import io.github.thyselfapp.storage.StorageException.Kind
@@ -21,6 +25,7 @@ import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withContext
+import kotlinx.datetime.LocalDate
 import kotlinx.datetime.UtcOffset
 import kotlin.time.Duration.Companion.days
 
@@ -95,12 +100,66 @@ internal class FakeHistoryStorage : HistoryStorage {
         sessions[id]
     }
 
+    /** Every call's dates. */
+    val ranges = mutableListOf<Pair<LocalDate, LocalDate>>()
+
+    override suspend fun finishedBetween(from: LocalDate, to: LocalDate): Export {
+        ranges += from to to
+        return op("finishedBetween") {
+            val inside = feed.value.entries.filter { it.date in from..to }.map { it.id }
+            Export(inside.filter { it !in unreadable }.mapNotNull { sessions[it] }, inside.filter { it in unreadable })
+        }
+    }
+
     override suspend fun delete(id: String) = op("delete") {
         deletes += id
         sessions.remove(id)
         unreadable.remove(id)
         feed.value = Feed(feed.value.entries.filter { it.id != id }, feed.value.error)
     }
+}
+
+/** Not the app's words, but as many places to fill. */
+internal val sendingText = ExportText(
+    title = "Title %1\$s",
+    dateRange = "%1\$s to %2\$s",
+    startedFull = "Full at %1\$s",
+    startedShort = "Short at %1\$s",
+    notFinished = "Not finished",
+    introFull = "Intro full",
+    introShort = "Intro short",
+    rangeIntro = "Range",
+    fragments = "Fragments:",
+    nothingWritten = "Nothing",
+    unpacked = "Unpacked %1\$s",
+    comesTo = "Comes to",
+    sessionsMany = "%1\$s sessions",
+    sessionsOne = "One session",
+    sessionsNone = "No sessions",
+    credit = "Credit",
+)
+
+/** Keeps what it's given, and can be held or fail. */
+internal class FakeSink : ExportSink {
+    val copied = mutableListOf<String>()
+    val shared = mutableListOf<Pair<String, String>>()
+    var outcome = ExportOutcome.SENT
+    var error: Throwable? = null
+    var gate: CompletableDeferred<Unit>? = null
+    val sent get() = copied.size + shared.size
+
+    override fun copy(text: String): ExportOutcome {
+        copied += text
+        return answer()
+    }
+
+    override suspend fun share(text: String, name: String): ExportOutcome {
+        shared += text to name
+        gate?.await()
+        return answer()
+    }
+
+    private fun answer() = error?.let { throw it } ?: outcome
 }
 
 internal fun finished(id: String, daysAgo: Int = 0, mode: Mode = Mode.FULL) =
@@ -116,7 +175,9 @@ internal class HistoryRig(test: TestScope) {
     val storage = FakeHistoryStorage()
     var deleted = 0
     var whenDeleted: () -> Unit = {}
-    val flow = HistoryFlow(storage, rig.flow, {
+    var today = LocalDate(2026, 12, 8)
+    val sink = FakeSink()
+    val flow = HistoryFlow(storage, rig.flow, sendingText, { today }, {
         deleted++
         whenDeleted()
     }, rig.scope)

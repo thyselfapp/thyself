@@ -1,5 +1,6 @@
 package io.github.thyselfapp.flow
 
+import io.github.thyselfapp.export.Days
 import io.github.thyselfapp.session.Session
 import io.github.thyselfapp.storage.HistoryEntry
 import io.github.thyselfapp.storage.StorageException.Kind
@@ -10,22 +11,41 @@ import kotlinx.datetime.Month
 // toString is safe.
 
 /** The pages. Closed, the start screen is showing. */
-enum class HistoryPage { LIST, READING }
+enum class HistoryPage { LIST, READING, SEVERAL, UNFINISHED }
 
-/** Where a tap was drawn: the page, and the session being read on it. Any other page and the tap does nothing. */
-data class HistoryAt(val page: HistoryPage, val sessionId: String?)
+/** Where a tap was drawn: the page, its session, and the choice of days. If any has changed the tap does nothing. */
+data class HistoryAt(
+    val page: HistoryPage,
+    val sessionId: String?,
+    val choice: DaysChoice? = null,
+    val days: Days? = null,
+)
 
 /** The sessions of one month, newest first, as a heading and its rows. */
 data class HistoryMonth(val year: Int, val month: Month, val rows: List<HistoryEntry>)
 
-/** What is being waited for. While it is, only Back (from reading) does anything. */
-enum class HistoryUnderway { READING, DELETING }
+/** What is being waited for. While it is, only Back does anything, and not once words or a delete are on their way. */
+enum class HistoryUnderway { READING, DELETING, BUILDING, SENDING }
+
+enum class Sending { SHARE, COPY }
+
+/** The question before sending without the [count] sessions that can't be read. */
+data class LeaveOut(val count: Int, val sending: Sending)
 
 /** What went wrong on the page, until it's tried again or the page is left. */
 enum class HistoryFailure { OPEN, DELETE }
 
 /** What happened on the last tap's way, and goes with the next one. */
-enum class HistoryNotice { GONE, DELETED }
+enum class HistoryNotice {
+    GONE,
+    DELETED,
+    CACHE_FULL,
+    CANNOT_SHARE,
+    CANNOT_COPY,
+    COPY_TOO_LONG,
+    NONE_READABLE,
+    COPIED_OLDER,
+}
 
 /** The one thing to tell the user on a history page. It's worked out from the state, in this order. */
 enum class HistoryMessage {
@@ -35,6 +55,12 @@ enum class HistoryMessage {
     CANNOT_OPEN,
     READING_UNREADABLE,
     SESSION_GONE,
+    CACHE_FULL,
+    CANNOT_SHARE,
+    CANNOT_COPY,
+    COPY_TOO_LONG,
+    NONE_READABLE,
+    COPIED_OLDER,
     SESSION_DELETED,
 }
 
@@ -52,14 +78,26 @@ data class HistoryState(
     val underway: HistoryUnderway? = null,
     /** The question before a delete is open. */
     val askDelete: Boolean = false,
+    val leaveOut: LeaveOut? = null,
+    /** On the page for sharing several. */
+    val choice: DaysChoice? = null,
+    /** What the choice covers, or null if no session is in it. */
+    val days: Days? = null,
     val failed: HistoryFailure? = null,
     val notice: HistoryNotice? = null,
     /** SessionFlow's: DAMAGED or NEWER, whoever found it. */
     val file: Kind? = null,
+    /** Counts what was begun, so that something cancelled and finished late isn't taken for a newer one. */
+    internal val turn: Int = 0,
 ) {
-    val at get() = page?.let { HistoryAt(it, sessionId) }
+    val at get() = page?.let { HistoryAt(it, sessionId, choice, days) }
 
-    val idle get() = underway == null && !askDelete
+    val idle get() = underway == null && !askDelete && leaveOut == null
+
+    internal val entries get() = months.orEmpty().flatMap { it.rows }
+
+    /** The dates to pick From and To from, newest first. */
+    val dates get() = entries.map { it.date }.distinct()
 
     /** Something to read on the page, or to delete. */
     internal val loaded get() = session != null || unreadable
@@ -70,19 +108,38 @@ data class HistoryState(
             file == Kind.DAMAGED -> HistoryMessage.DAMAGED
             file == Kind.NEWER -> HistoryMessage.NEWER
             failed == HistoryFailure.DELETE -> HistoryMessage.CANNOT_DELETE
-            failed == HistoryFailure.OPEN || (page == HistoryPage.LIST && listFailed) -> HistoryMessage.CANNOT_OPEN
+            failed == HistoryFailure.OPEN || (listFailed && page in listPages) -> HistoryMessage.CANNOT_OPEN
             unreadable -> HistoryMessage.READING_UNREADABLE
-            notice == HistoryNotice.GONE -> HistoryMessage.SESSION_GONE
-            notice == HistoryNotice.DELETED -> HistoryMessage.SESSION_DELETED
-            else -> null
+            else -> notice?.message
         }
 }
 
+// The pages that show the list, or count from it.
+private val listPages = setOf(HistoryPage.LIST, HistoryPage.SEVERAL)
+
+private val HistoryNotice.message
+    get() = when (this) {
+        HistoryNotice.GONE -> HistoryMessage.SESSION_GONE
+        HistoryNotice.DELETED -> HistoryMessage.SESSION_DELETED
+        HistoryNotice.CACHE_FULL -> HistoryMessage.CACHE_FULL
+        HistoryNotice.CANNOT_SHARE -> HistoryMessage.CANNOT_SHARE
+        HistoryNotice.CANNOT_COPY -> HistoryMessage.CANNOT_COPY
+        HistoryNotice.COPY_TOO_LONG -> HistoryMessage.COPY_TOO_LONG
+        HistoryNotice.NONE_READABLE -> HistoryMessage.NONE_READABLE
+        HistoryNotice.COPIED_OLDER -> HistoryMessage.COPIED_OLDER
+    }
+
 /** What there is to tap on a history page, as far as a tap can change it. It has no words in it. See [layout]. */
-data class HistoryLayout(val at: HistoryAt?, val loaded: Boolean, val asking: Boolean, val message: HistoryMessage?)
+data class HistoryLayout(
+    val at: HistoryAt?,
+    val loaded: Boolean,
+    val askDelete: Boolean,
+    val leaveOut: LeaveOut?,
+    val message: HistoryMessage?,
+)
 
 /** When this changes, something else can be under the finger, as with [FlowState.layout]. */
-val HistoryState.layout get() = HistoryLayout(at, loaded, askDelete, message)
+val HistoryState.layout get() = HistoryLayout(at, loaded, askDelete, leaveOut, message)
 
 internal fun HistoryState.onList() = copy(
     page = HistoryPage.LIST,
@@ -91,8 +148,16 @@ internal fun HistoryState.onList() = copy(
     unreadable = false,
     underway = null,
     askDelete = false,
+    leaveOut = null,
+    choice = null,
+    days = null,
     failed = null,
 )
+
+internal fun HistoryState.closed() = onList().copy(page = null)
+
+internal fun HistoryState.begun(what: HistoryUnderway) =
+    copy(underway = what, askDelete = false, leaveOut = null, failed = null, turn = turn + 1)
 
 internal fun List<HistoryEntry>.inMonths() = sortedForHistory()
     .groupBy { it.date.year to it.date.month }
