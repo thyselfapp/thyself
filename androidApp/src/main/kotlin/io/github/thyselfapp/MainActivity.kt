@@ -8,6 +8,10 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
+import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
     private val flow get() = AppProcess.flow(this)
@@ -17,7 +21,10 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         keepWordsInTheApp()
         val flow = flow
-        setContent { App(flow) { enabled, onBack -> BackHandler(enabled, onBack) } }
+        val history = AppProcess.history(this)
+        val sink = AppProcess.sink(this)
+        lifecycleScope.launch { repeatOnLifecycle(Lifecycle.State.STARTED) { history.followWhileShown() } }
+        setContent { App(flow, history, sink) { enabled, onBack -> BackHandler(enabled, onBack) } }
     }
 
     // What the user writes isn't offered to autofill services or to Android's content capture.

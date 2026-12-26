@@ -31,6 +31,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flatMapLatest
@@ -125,6 +126,16 @@ class HistoryFlow internal constructor(
         // It can be another day than when it was last drawn.
         if (shown) update { it.redated(today()) }
         if (shown) startScreenShown()
+    }
+
+    /** Follows the list for as long as it's called, whenever the start screen or a history page is what's shown. */
+    suspend fun followWhileShown() {
+        try {
+            combine(session.state, state) { s, h -> h.page != null || s.screen == Screen.START }
+                .distinctUntilChanged().collect(::watch)
+        } finally {
+            watch(false)
+        }
     }
 
     // It has no message for a list that failed, so it reads it again.
