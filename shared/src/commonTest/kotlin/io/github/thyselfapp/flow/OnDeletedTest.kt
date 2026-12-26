@@ -9,7 +9,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-/** [SessionFlow]'s onDeleted: once after each delete of the unfinished session that worked, and never after a failed one. */
+/** onDeleted: once after each delete of the unfinished session that worked, and never after a failed one. */
 class OnDeletedTest {
     private fun Rig.heldWithWriting() {
         storage.disk = newSession().withFragment(Question.ANXIOUS, "an invented worry").first
