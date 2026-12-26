@@ -1,5 +1,6 @@
 package io.github.thyselfapp.export
 
+import io.github.thyselfapp.session.Answer
 import io.github.thyselfapp.session.Fragment
 import io.github.thyselfapp.session.Mode
 import io.github.thyselfapp.session.Prompt
@@ -77,9 +78,7 @@ private fun questionBody(notes: QuestionNotes, text: ExportText, level: Int) = b
 
 private fun unpacked(fragment: Fragment, text: ExportText, level: Int) = buildString {
     append("#".repeat(level)).append(' ').append(fill(text.unpacked, safeLine(fragment.text))).append("\n\n")
-    val known = Prompt.entries.map { it.id }
-    val answers = fragment.answers.filter { it.text.isNotBlank() }
-        .sortedBy { known.indexOf(it.promptId).let { i -> if (i < 0) known.size else i } }
+    val answers = orderedAnswers(fragment)
     for (answer in answers) {
         // With nothing but marks or spaces inside, the bold marks would make a rule.
         if (answer.promptText.any { it.isLetterOrDigit() }) {
@@ -90,6 +89,16 @@ private fun unpacked(fragment: Fragment, text: ExportText, level: Int) = buildSt
     if (fragment.comesTo.isNotBlank()) {
         append("**").append(text.comesTo).append("** ").append(safeBlock(fragment.comesTo)).append("\n\n")
     }
+}
+
+/**
+ * The answers with writing, in the order of the prompts, so a prompt's place doesn't depend on when it was
+ * answered. A prompt this version doesn't know goes last, in the order stored.
+ */
+fun orderedAnswers(fragment: Fragment): List<Answer> {
+    val known = Prompt.entries.map { it.id }
+    return fragment.answers.filter { it.text.isNotBlank() }
+        .sortedBy { known.indexOf(it.promptId).let { i -> if (i < 0) known.size else i } }
 }
 
 private val months = listOf(
