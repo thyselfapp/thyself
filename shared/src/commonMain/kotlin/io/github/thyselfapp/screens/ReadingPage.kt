@@ -44,7 +44,7 @@ internal fun ReadingPage(state: HistoryState, at: HistoryAt, flow: HistoryFlow, 
         date?.let { PageTitle(longDate(it)) }
         session?.let { SessionText(it) }
         // By the buttons, where a tap on one of them can be seen to have failed.
-        HistoryMessageLine(state, at, flow)
+        MessageByButtons(state, at, flow)
         if (session != null) {
             ActionButton(stringResource(Res.string.share), { flow.share(at, sink) }, Modifier.padding(top = 32.dp))
             ActionButton(

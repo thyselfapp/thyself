@@ -19,6 +19,7 @@ import io.github.thyselfapp.export.longDate
 import io.github.thyselfapp.export.monthOf
 import io.github.thyselfapp.flow.HistoryAt
 import io.github.thyselfapp.flow.HistoryFlow
+import io.github.thyselfapp.flow.HistoryMessage
 import io.github.thyselfapp.flow.HistoryPage
 import io.github.thyselfapp.flow.HistoryState
 import io.github.thyselfapp.session.Mode
@@ -46,7 +47,7 @@ import org.jetbrains.compose.resources.stringResource
 internal fun HistoryScreen(state: HistoryState, flow: HistoryFlow, sink: ExportSink) {
     val at = state.at ?: return
     // Kept while a session is read, so that Back leads to the same place in the list.
-    val place = remember { LazyListState() }
+    val place = remember { Place() }
     HistoryAsk(state, at, flow) {
         when (at.page) {
             HistoryPage.LIST -> SessionList(state, at, flow, place)
@@ -87,26 +88,43 @@ internal fun PageTitle(text: String, modifier: Modifier = Modifier) {
 }
 
 @Composable
-internal fun HistoryMessageLine(state: HistoryState, at: HistoryAt, flow: HistoryFlow) {
-    val view = remember { BringIntoViewRequester() }
+internal fun HistoryMessageLine(state: HistoryState, at: HistoryAt, flow: HistoryFlow, modifier: Modifier = Modifier) {
     state.message?.let { message ->
         val shown = historyMessageShown(at, message, flow)
         MessageLine(
             shown.text,
-            Modifier.bringIntoViewRequester(view).padding(top = 16.dp),
+            modifier.padding(top = 16.dp),
             shown.actionText,
             shown.action,
         )
     }
-    // It can be above what's in view, next to the button that was tapped.
+}
+
+/** The message of a page with buttons below it. It can be above what's in view, so it brings itself there. */
+@Composable
+internal fun MessageByButtons(state: HistoryState, at: HistoryAt, flow: HistoryFlow) {
+    val view = remember { BringIntoViewRequester() }
+    HistoryMessageLine(state, at, flow, Modifier.bringIntoViewRequester(view))
     LaunchedEffect(state.message) { if (state.message != null) view.bringIntoView() }
 }
 
+/** Where the list is, and the message it was last taken to its top for. */
+private class Place {
+    val list = LazyListState()
+    var told: HistoryMessage? = null
+}
+
 @Composable
-private fun SessionList(state: HistoryState, at: HistoryAt, flow: HistoryFlow, place: LazyListState) {
-    // Its message is at the top, and says what happened to a session that can have been far down.
-    LaunchedEffect(state.message) { if (state.message != null) place.scrollToItem(0) }
-    ScreenList(place) {
+private fun SessionList(state: HistoryState, at: HistoryAt, flow: HistoryFlow, place: Place) {
+    // Its message is at the top, and says what happened to a session that can have been far down. One that stays, as
+    // for a damaged file, takes the list there once, and not each time Back leads here.
+    LaunchedEffect(state.message, state.notice) {
+        val message = state.message
+        val new = message != null && (message != place.told || state.notice != null)
+        place.told = message
+        if (new) place.list.scrollToItem(0)
+    }
+    ScreenList(place.list) {
         item("top") {
             BackButton(at, flow)
             PageTitle(stringResource(Res.string.history_title))
