@@ -51,7 +51,9 @@ class AndroidExportSink(
                 }
             }
         } catch (e: IOException) {
-            return if (e.isOutOfSpace()) ExportOutcome.OUT_OF_SPACE else ExportOutcome.FAILED
+            // A folder that couldn't be made says only that it isn't there, so the space left is looked at too.
+            val full = e.isOutOfSpace() || activity.cacheDir.usableSpace < text.length
+            return if (full) ExportOutcome.OUT_OF_SPACE else ExportOutcome.FAILED
         }
         val started = withContext(main) { runCatching { start(send) }.getOrDefault(false) }
         if (!started) withContext(io) { files.empty() }

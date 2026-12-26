@@ -87,13 +87,15 @@ class ExportFilesTest {
         val writing = CountDownLatch(1)
         val goOn = CountDownLatch(1)
         val slow = ExportFiles(folder) { file ->
+            val out = file.outputStream()
             writing.countDown()
             goOn.await(PATIENCE, TimeUnit.SECONDS)
-            file.outputStream()
+            out
         }
         var wasWhole = false
         val writer = thread { wasWhole = slow.write(NAME, "an invented worry").name == NAME }
         assertTrue(writing.await(PATIENCE, TimeUnit.SECONDS))
+        assertEquals(1, names().size)
         assertFalse(NAME in names())
         val emptier = thread { slow.empty() }
         emptier.join(A_WHILE)

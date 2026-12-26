@@ -28,6 +28,9 @@ class NoSavedStateTest {
     /** What sends the user's words out of the app, and the only files that may use it. */
     private val onlyIn =
         listOf(
+            "ACTION_SEND",
+            "createChooser",
+            "ShareCompat",
             "EXTRA_TEXT",
             "EXTRA_STREAM",
             "ClipboardManager",
