@@ -87,7 +87,7 @@ Questions and prompts quoted, with small changes, from "Philosophical Meditation
 ```
 
 - A date range is one document: a line naming the range and the number of sessions, then each session in date order, oldest first.
-- **Share sheet:** plain text through `ACTION_SEND`. Above a size limit set in bolt 5 (Android's binder limit is around 1 MB, and some apps refuse far less), it's shared as a `.md` file through a `FileProvider` instead, deleted from the app's cache afterwards.
+- **Share sheet:** plain text through `ACTION_SEND`. Above a size limit set in bolt 5 (Android's binder limit is around 1 MB, and some apps refuse far less), it's shared as a `.md` file through a `FileProvider` instead, in a folder of its own in the app's cache, deleted at the next export, at the next app start, and when a session is deleted.
 - **Clipboard:** marked sensitive (`ClipDescription.EXTRA_IS_SENSITIVE`), so Android 13 and later don't show it in the copy preview.
 - Unfinished sessions are exported only when they're picked on their own, and say so.
 
@@ -103,6 +103,7 @@ Questions and prompts quoted, with small changes, from "Philosophical Meditation
 - **Backup format: one JSON file, encrypted with a passphrase** (decided 2026-12-11), with a format version, every session and the prompt text stored with it. Written and read through the system file picker (`ACTION_CREATE_DOCUMENT`, `ACTION_OPEN_DOCUMENT`), so the app needs no storage permission. Import adds sessions it doesn't have, by ID, and never overwrites or deletes one; it shows what it will add before it does. The user chooses the passphrase when exporting and types it again to import. Encryption uses the platform's own cryptography (on Android, `javax.crypto`: AES-256-GCM, with the key derived from the passphrase by a slow key derivation function), so it needs no new dependency; bolt 6's spec names the algorithm, its parameters and the file layout. The passphrase is never stored. A forgotten passphrase means the backup can't be read, and the app says so before writing one.
 - **App lock: an option, off by default** (decided 2026-12-11). When on, the app asks for the phone's biometric or its PIN, pattern or password on opening and after it has been in the background for a while, through `androidx.biometric` (Google Maven, Apache-2.0, no Play Services). Bolt 7's spec sets the delay and names the version.
 - **Hidden from screenshots and the recents screen by default** (`FLAG_SECURE`), with a setting to turn it off, for example to take screenshots for the store listing.
+- **A finished session can't be changed in v1** (decided in bolt 5). It can be read, exported and deleted, after a question.
 - **Reminders: later** (decided 2026-12-11). v1 has no permissions at all.
 - **F-Droid compatible from the first commit.** No Google Play Services, Firebase or proprietary libraries; the build fails if one appears. FLOSS JDK (Temurin). Builds from the command line on Linux. Store metadata in `fastlane/metadata/android/`. Aim for reproducible builds.
 - **No personal content in the repository.** Fixtures, tests, screenshots and the export sample use invented content only, written to be obviously invented.
@@ -151,7 +152,7 @@ Bolt 1 copies Drying Day's review policy, REVIEW.md, hooks, subagents, CI, CODEO
 | 2 | The practice | Pure shared code: the questions and prompts (quoted, credited) and our own explanations as resources; the session model; full and short mode rules; the Markdown renderer for one session and a range, tested against golden files |
 | 3 | Storage | SQLDelight schema; a repository for sessions; autosave on every change; one unfinished session at a time; delete with `secure_delete`; migration checks in `check` |
 | 4 | Session flow | Start screen (full or short, resume a draft); a listing step for each question, with fragments as chips, then unpacking steps: choose one or two, answer the prompts, what it comes to; finish. Picks the design system |
-| 5 | History and export | Sessions by date, read one, delete one; export one or a range through the share sheet or the clipboard, file sharing above the size limit |
+| 5 | History and export | Past sessions by month, read one, delete one (a finished session can't be changed); export one, several or the unfinished session through the share sheet or the clipboard, file sharing above the size limit |
 | 6 | Backup and restore | Full backup through the file picker, import that only adds, round-trip tests, reading older format versions; passphrase encryption |
 | 7 | Privacy controls and about | App lock, hiding the app from screenshots and recents, asking the keyboard not to learn, settings and about screens with the credit |
 | 8 | Release | Icon, fastlane metadata, screenshots of invented sessions, release signing, privacy policy, reproducibility check, draft fdroiddata metadata, `v1.0.0` |
