@@ -71,6 +71,22 @@ class ScreenStringsTest {
             "so the older sessions won't be shown any more. It stays on this phone until you uninstall Thyself or " +
             "clear its data.",
         "newer" to "Your sessions were saved by a newer version of Thyself. Update the app to open them.",
+        "history_title" to "Past sessions",
+        "unreadable_mark" to "Can't be read",
+        "reading_unreadable" to "This session can't be read. You can delete it, but not share it.",
+        "left_out" to
+            "You didn't choose this one. If you share or copy, it's listed, but what you wrote about it is left out.",
+        "share" to "Share",
+        "copy" to "Copy",
+        "session_delete" to "Delete this session",
+        "session_deleted" to "Session deleted.",
+        "session_gone" to "That session is no longer there.",
+        "none_readable" to "None of these sessions can be read.",
+        "copy_too_long" to "This is too long to copy. Share it instead.",
+        "copied_older" to "Copied. On this version of Android, other apps may be able to see what you copied.",
+        "cannot_share" to "Sharing didn't start.",
+        "cannot_copy" to "It couldn't be copied.",
+        "cache_full" to "Your phone is out of space, so this couldn't be shared.",
     )
 
     @Test

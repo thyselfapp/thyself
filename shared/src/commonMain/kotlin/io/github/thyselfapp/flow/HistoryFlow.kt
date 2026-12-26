@@ -31,6 +31,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flatMapLatest
@@ -38,6 +39,7 @@ import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.flow.updateAndGet
 import kotlinx.coroutines.launch
 import kotlinx.datetime.LocalDate
 import kotlin.concurrent.Volatile
@@ -90,6 +92,9 @@ class HistoryFlow internal constructor(
 
     private val follow = MutableStateFlow(Follow())
 
+    // How many windows are showing something the list is followed for.
+    private val windows = MutableStateFlow(0)
+
     // What Back cancels: a read, or an export being built.
     @Volatile private var working: Job? = null
 
@@ -125,6 +130,24 @@ class HistoryFlow internal constructor(
         // It can be another day than when it was last drawn.
         if (shown) update { it.redated(today()) }
         if (shown) startScreenShown()
+    }
+
+    /**
+     * Follows the list for as long as it's called, whenever the start screen or a history page is what's shown. Each
+     * window calls it for itself, and the list is followed until the last one that shows it has ended.
+     */
+    suspend fun followWhileShown() {
+        var shows = false
+        fun shows(now: Boolean) {
+            if (now == shows) return
+            shows = now
+            watch(windows.updateAndGet { if (now) it + 1 else it - 1 } > 0)
+        }
+        try {
+            combine(session.state, state) { s, h -> h.page != null || s.screen == Screen.START }.collect(::shows)
+        } finally {
+            shows(false)
+        }
     }
 
     // It has no message for a list that failed, so it reads it again.

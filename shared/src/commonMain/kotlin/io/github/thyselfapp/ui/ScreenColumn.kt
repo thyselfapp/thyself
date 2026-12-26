@@ -17,8 +17,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 
-private val MaxWidth = 640.dp
-private val PagePadding = 20.dp
+internal val MaxWidth = 640.dp
+internal val PagePadding = 20.dp
 
 /**
  * What a screen is drawn in: it scrolls, keeps clear of the bars, the cutout and the keyboard,

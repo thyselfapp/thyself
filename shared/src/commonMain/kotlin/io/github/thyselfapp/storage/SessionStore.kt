@@ -43,6 +43,7 @@ sealed interface HistoryEntry {
         val mode: Mode,
     ) : HistoryEntry {
         override val date get() = startedAt.toLocalDateTime(offset.asTimeZone()).date
+        val time get() = startedAt.toLocalDateTime(offset.asTimeZone()).time
     }
 
     /** Its offset or mode can't be read. It's dated by its start in UTC. */

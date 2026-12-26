@@ -48,4 +48,20 @@
     <string name="damaged_ask">Start a new file? Thyself can't open the damaged one, so the sessions in it won't be shown any more. It stays on this phone until you uninstall Thyself or clear its data.</string>
     <string name="damaged_ask_open">Start a new file? This session goes on in it. Thyself can't open the damaged one, so the older sessions won't be shown any more. It stays on this phone until you uninstall Thyself or clear its data.</string>
     <string name="newer">Your sessions were saved by a newer version of Thyself. Update the app to open them.</string>
+
+    <string name="history_title">Past sessions</string>
+    <string name="unreadable_mark">Can't be read</string>
+    <string name="reading_unreadable">This session can't be read. You can delete it, but not share it.</string>
+    <string name="left_out">You didn't choose this one. If you share or copy, it's listed, but what you wrote about it is left out.</string>
+    <string name="share">Share</string>
+    <string name="copy">Copy</string>
+    <string name="session_delete">Delete this session</string>
+    <string name="session_deleted">Session deleted.</string>
+    <string name="session_gone">That session is no longer there.</string>
+    <string name="none_readable">None of these sessions can be read.</string>
+    <string name="copy_too_long">This is too long to copy. Share it instead.</string>
+    <string name="copied_older">Copied. On this version of Android, other apps may be able to see what you copied.</string>
+    <string name="cannot_share">Sharing didn't start.</string>
+    <string name="cannot_copy">It couldn't be copied.</string>
+    <string name="cache_full">Your phone is out of space, so this couldn't be shared.</string>
 </resources>

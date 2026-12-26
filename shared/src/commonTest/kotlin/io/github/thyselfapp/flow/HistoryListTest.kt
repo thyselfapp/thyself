@@ -4,6 +4,7 @@ import io.github.thyselfapp.session.Question
 import io.github.thyselfapp.session.newSession
 import io.github.thyselfapp.session.withFragment
 import io.github.thyselfapp.storage.StorageException.Kind
+import kotlinx.coroutines.launch
 import kotlinx.datetime.Month
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -36,6 +37,50 @@ class HistoryListTest {
         h.flow.watch(true)
         h.settle()
         assertEquals(2, h.state.months!!.sumOf { it.rows.size })
+    }
+
+    @Test
+    fun itIsFollowedWhileTheStartScreenOrAHistoryPageIsShown() = historyTest { h ->
+        val shown = h.rig.scope.launch { h.flow.followWhileShown() }
+        h.settle()
+        assertEquals(0, h.storage.following)
+        h.rig.begin()
+        h.settle()
+        assertEquals(0, h.storage.following)
+        h.rig.add("an invented worry")
+        h.rig.flow.back(h.rig.w.at)
+        h.settle()
+        assertEquals(1, h.storage.following)
+        h.flow.showList()
+        h.settle()
+        assertEquals(1, h.storage.following)
+        h.rig.flow.continueDraft(h.rig.state.writing!!.session.id)
+        h.settle()
+        assertEquals(Screen.WRITING, h.rig.state.screen)
+        assertEquals(1, h.storage.following)
+        h.flow.back(h.at)
+        h.settle()
+        assertEquals(0, h.storage.following)
+        h.flow.showList()
+        h.settle()
+        shown.cancel()
+        h.settle()
+        assertEquals(0, h.storage.following)
+    }
+
+    @Test
+    fun aWindowThatClosesDoesNotEndItForAnother() = historyTest { h ->
+        val one = h.rig.scope.launch { h.flow.followWhileShown() }
+        val other = h.rig.scope.launch { h.flow.followWhileShown() }
+        h.flow.showList()
+        h.settle()
+        assertEquals(1, h.storage.following)
+        one.cancel()
+        h.settle()
+        assertEquals(1, h.storage.following)
+        other.cancel()
+        h.settle()
+        assertEquals(0, h.storage.following)
     }
 
     @Test

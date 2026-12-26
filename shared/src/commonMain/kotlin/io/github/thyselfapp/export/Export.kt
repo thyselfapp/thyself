@@ -9,6 +9,7 @@ import io.github.thyselfapp.session.Session
 import io.github.thyselfapp.session.hasWriting
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalTime
+import kotlinx.datetime.Month
 
 /** One session as Markdown, laid out as in docs/PLAN.md. */
 fun renderSession(session: Session, text: ExportText): String = buildString {
@@ -111,4 +112,7 @@ private fun shortDate(d: LocalDate) = "${d.day} ${months[d.month.ordinal]} ${d.y
 
 internal fun longDate(d: LocalDate) = "${days[d.dayOfWeek.ordinal]} ${shortDate(d)}"
 
-private fun LocalTime.clock() = "${hour.toString().padStart(2, '0')}:${minute.toString().padStart(2, '0')}"
+/** "December 2026". */
+internal fun monthOf(year: Int, month: Month) = "${months[month.ordinal]} $year"
+
+internal fun LocalTime.clock() = "${hour.toString().padStart(2, '0')}:${minute.toString().padStart(2, '0')}"
