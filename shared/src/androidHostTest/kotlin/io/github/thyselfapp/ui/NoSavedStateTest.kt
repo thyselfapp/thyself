@@ -25,6 +25,22 @@ class NoSavedStateTest {
             "Popup(" to Regex("""\b\w*Popup\s*[({]"""),
         )
 
+    /** What sends the user's words out of the app, and the only files that may use it. */
+    private val onlyIn =
+        listOf(
+            "ACTION_SEND",
+            "createChooser",
+            "ShareCompat",
+            "EXTRA_TEXT",
+            "EXTRA_STREAM",
+            "ClipboardManager",
+            "setPrimaryClip",
+            "LocalClipboard",
+            "LocalClipboardManager",
+            "ClipEntry",
+        ).associateWith { setOf("AndroidExportSink.kt") } +
+            ("FileProvider" to setOf("AndroidExportSink.kt", "ExportFileProvider.kt"))
+
     private fun root(): File {
         var dir: File? = File("").absoluteFile
         while (dir != null && !File(dir, "settings.gradle.kts").exists()) dir = dir.parentFile
@@ -47,7 +63,9 @@ class NoSavedStateTest {
 
     internal fun findings(name: String, text: String): List<String> {
         val code = withoutComments(text)
-        return banned.filter { (_, pattern) -> pattern.containsMatchIn(code) }.map { "$name uses ${it.first}" }
+        val sending = onlyIn.filter { (word, files) -> name !in files && Regex("\\b$word\\b").containsMatchIn(code) }
+        return banned.filter { (_, pattern) -> pattern.containsMatchIn(code) }.map { "$name uses ${it.first}" } +
+            sending.map { "$name uses ${it.key}" }
     }
 
     @Test
@@ -77,6 +95,11 @@ class NoSavedStateTest {
         ) {
             assertEquals(listOf("A.kt uses $rule"), findings("A.kt", sample))
         }
+        for ((word, files) in onlyIn) {
+            assertEquals(listOf("A.kt uses $word"), findings("A.kt", "val a = x.$word"))
+            for (file in files) assertEquals(emptyList(), findings(file, "val a = x.$word"))
+        }
+        assertEquals(listOf("ExportFileProvider.kt uses EXTRA_TEXT"), findings("ExportFileProvider.kt", "EXTRA_TEXT"))
         assertEquals(emptyList(), findings("A.kt", "// rememberSaveable\n/* Dialog( */ val x = DraftSaver()"))
     }
 }
