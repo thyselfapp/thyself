@@ -263,5 +263,5 @@ private fun entry(id: String, startedAtMillis: Long, offsetSeconds: Long, mode: 
     HistoryEntry.Unreadable(id, Instant.fromEpochMilliseconds(startedAtMillis))
 }
 
-private fun List<HistoryEntry>.sortedForHistory() =
+internal fun List<HistoryEntry>.sortedForHistory() =
     sortedWith(compareByDescending<HistoryEntry> { it.date }.thenByDescending { it.startedAt })
