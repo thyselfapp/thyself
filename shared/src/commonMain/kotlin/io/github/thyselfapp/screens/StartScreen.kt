@@ -12,13 +12,16 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import io.github.thyselfapp.export.longDate
 import io.github.thyselfapp.flow.FlowState
+import io.github.thyselfapp.flow.HistoryFlow
 import io.github.thyselfapp.flow.SessionFlow
 import io.github.thyselfapp.session.Mode
 import io.github.thyselfapp.shared.resources.Res
 import io.github.thyselfapp.shared.resources.app_name
 import io.github.thyselfapp.shared.resources.draft_continue
 import io.github.thyselfapp.shared.resources.draft_delete
+import io.github.thyselfapp.shared.resources.draft_export
 import io.github.thyselfapp.shared.resources.draft_started
+import io.github.thyselfapp.shared.resources.history_title
 import io.github.thyselfapp.shared.resources.how_it_works_1
 import io.github.thyselfapp.shared.resources.how_it_works_2
 import io.github.thyselfapp.shared.resources.how_it_works_3
@@ -35,10 +38,10 @@ import org.jetbrains.compose.resources.stringResource
 
 /**
  * The start screen. Nothing is offered until it's known whether a session is held. With one held, only to continue
- * it or to delete it; otherwise a full and a short session.
+ * it, to delete it or to share it; otherwise a full and a short session. Once there's a finished one, a way to those.
  */
 @Composable
-internal fun StartScreen(state: FlowState, flow: SessionFlow) {
+internal fun StartScreen(state: FlowState, flow: SessionFlow, history: HistoryFlow, hasSessions: Boolean) {
     val colors = Thyself.colors
     val held = state.writing?.session
     ScreenColumn {
@@ -66,10 +69,26 @@ internal fun StartScreen(state: FlowState, flow: SessionFlow) {
                     { flow.deleteDraft(held.id) },
                     style = ActionStyle.Quiet,
                 )
+                if (state.canShare) {
+                    ActionButton(
+                        stringResource(Res.string.draft_export),
+                        { history.showUnfinished(held.id) },
+                        style = ActionStyle.Quiet,
+                    )
+                }
             }
 
             state.canStart -> Modes(flow)
         }
+        if (hasSessions) {
+            ActionButton(
+                stringResource(Res.string.history_title),
+                history::showList,
+                Modifier.padding(top = 16.dp),
+                ActionStyle.Quiet,
+            )
+        }
+        if (held == null && state.canStart) HowItWorks()
     }
 }
 
@@ -82,11 +101,15 @@ private fun Modes(flow: SessionFlow) {
     Spacer(Modifier.height(16.dp))
     ActionButton(stringResource(Res.string.start_short), { flow.start(Mode.SHORT) }, style = ActionStyle.Quiet)
     BasicText(stringResource(Res.string.start_short_time), style = quiet)
-    Spacer(Modifier.height(40.dp))
+}
+
+@Composable
+private fun HowItWorks() {
+    Spacer(Modifier.height(32.dp))
     for (line in listOf(Res.string.how_it_works_1, Res.string.how_it_works_2, Res.string.how_it_works_3)) {
         BasicText(
             stringResource(line),
-            style = Thyself.type.body.copy(color = colors.quiet),
+            style = Thyself.type.body.copy(color = Thyself.colors.quiet),
             modifier = Modifier.padding(bottom = 12.dp),
         )
     }

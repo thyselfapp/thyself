@@ -142,6 +142,9 @@ data class FlowState(
     /** An empty session has nothing to lose, so nothing is said about saving it. */
     private val hasSomething get() = writing?.session?.isEmpty() == false
 
+    /** The unfinished session can be shared: it has something in it, and nothing is being done with it. */
+    val canShare get() = hasSomething && underway == null
+
     val message: Message?
         get() = when {
             file == Kind.DAMAGED && hasSomething -> Message.DAMAGED_OPEN

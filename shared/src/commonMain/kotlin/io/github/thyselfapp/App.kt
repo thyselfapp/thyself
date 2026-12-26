@@ -56,8 +56,8 @@ fun App(flow: SessionFlow, history: HistoryFlow, sink: ExportSink, backHandler: 
             AskLayer(state.ask, flow) {
                 when {
                     writing != null -> StepScreen(state, writing, flow, newest)
-                    past.page != null -> HistoryScreen(past, history, sink)
-                    state.screen == Screen.START -> StartScreen(state, flow)
+                    past.page != null -> HistoryScreen(past, history, sink, state.writing?.session)
+                    state.screen == Screen.START -> StartScreen(state, flow, history, past.hasSessions)
                 }
             }
             TapShield(state.layout to past.layout)

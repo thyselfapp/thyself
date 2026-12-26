@@ -23,11 +23,16 @@ import io.github.thyselfapp.flow.HistoryMessage
 import io.github.thyselfapp.flow.HistoryPage
 import io.github.thyselfapp.flow.HistoryState
 import io.github.thyselfapp.session.Mode
+import io.github.thyselfapp.session.Session
 import io.github.thyselfapp.shared.resources.Res
 import io.github.thyselfapp.shared.resources.back
 import io.github.thyselfapp.shared.resources.cancel
 import io.github.thyselfapp.shared.resources.draft_delete_ask
 import io.github.thyselfapp.shared.resources.history_title
+import io.github.thyselfapp.shared.resources.left_out_ask_many
+import io.github.thyselfapp.shared.resources.left_out_ask_one
+import io.github.thyselfapp.shared.resources.left_out_yes
+import io.github.thyselfapp.shared.resources.range_title
 import io.github.thyselfapp.shared.resources.session_delete
 import io.github.thyselfapp.shared.resources.start_full
 import io.github.thyselfapp.shared.resources.start_short
@@ -42,32 +47,52 @@ import io.github.thyselfapp.ui.ScreenList
 import io.github.thyselfapp.ui.Thyself
 import org.jetbrains.compose.resources.stringResource
 
-/** The history page that [state] is on, and its question over it. [sink] goes along with a tap on Share or Copy. */
+/**
+ * The history page that [state] is on, and its question over it. [sink] goes along with a tap on Share or Copy. [held]
+ * is the unfinished session, as SessionFlow has it.
+ */
 @Composable
-internal fun HistoryScreen(state: HistoryState, flow: HistoryFlow, sink: ExportSink) {
+internal fun HistoryScreen(state: HistoryState, flow: HistoryFlow, sink: ExportSink, held: Session?) {
     val at = state.at ?: return
     // Kept while a session is read, so that Back leads to the same place in the list.
     val place = remember { Place() }
-    HistoryAsk(state, at, flow) {
+    HistoryAsk(state, at, flow, sink) {
         when (at.page) {
             HistoryPage.LIST -> SessionList(state, at, flow, place)
-            HistoryPage.READING -> key(at.sessionId) { ReadingPage(state, at, flow, sink) }
-            HistoryPage.SEVERAL, HistoryPage.UNFINISHED -> Unit
+            HistoryPage.READING -> key(at.sessionId) { ReadingPage(state, at, flow, sink, state.session) }
+            HistoryPage.SEVERAL -> SeveralPage(state, at, flow, sink)
+            HistoryPage.UNFINISHED -> ReadingPage(state, at, flow, sink, held?.takeIf { it.id == at.sessionId })
         }
     }
 }
 
 @Composable
-private fun HistoryAsk(state: HistoryState, at: HistoryAt, flow: HistoryFlow, content: @Composable () -> Unit) {
-    val (question, detail) = splitAsk(stringResource(Res.string.draft_delete_ask))
+private fun HistoryAsk(
+    state: HistoryState,
+    at: HistoryAt,
+    flow: HistoryFlow,
+    sink: ExportSink,
+    content: @Composable () -> Unit,
+) {
+    val leaveOut = state.leaveOut
+    val (question, detail) = splitAsk(
+        when (leaveOut?.count) {
+            null -> stringResource(Res.string.draft_delete_ask)
+            1 -> stringResource(Res.string.left_out_ask_one)
+            else -> stringResource(Res.string.left_out_ask_many, leaveOut.count)
+        },
+    )
+    val reply = { yes: Boolean ->
+        if (leaveOut == null) flow.reply(at, yes) else flow.leaveOut(at, leaveOut, yes, sink)
+    }
     AskBox(
-        open = state.askDelete,
+        open = state.askDelete || leaveOut != null,
         question = question,
         detail = detail,
-        yesText = stringResource(Res.string.session_delete),
+        yesText = stringResource(if (leaveOut == null) Res.string.session_delete else Res.string.left_out_yes),
         noText = stringResource(Res.string.cancel),
-        onYes = { flow.reply(at, yes = true) },
-        onNo = { flow.reply(at, yes = false) },
+        onYes = { reply(true) },
+        onNo = { reply(false) },
         content = content,
     )
 }
@@ -129,6 +154,14 @@ private fun SessionList(state: HistoryState, at: HistoryAt, flow: HistoryFlow, p
             BackButton(at, flow)
             PageTitle(stringResource(Res.string.history_title))
             HistoryMessageLine(state, at, flow)
+            if (state.hasSessions) {
+                ActionButton(
+                    stringResource(Res.string.range_title),
+                    { flow.showSeveral(at) },
+                    Modifier.padding(top = 8.dp),
+                    ActionStyle.Quiet,
+                )
+            }
         }
         for (month in state.months.orEmpty()) {
             item("${month.year}-${month.month}") {

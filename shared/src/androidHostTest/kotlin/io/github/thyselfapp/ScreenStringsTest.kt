@@ -87,6 +87,17 @@ class ScreenStringsTest {
         "cannot_share" to "Sharing didn't start.",
         "cannot_copy" to "It couldn't be copied.",
         "cache_full" to "Your phone is out of space, so this couldn't be shared.",
+        "draft_export" to "Share or copy it",
+        "range_title" to "Share several sessions",
+        "range_last7" to "Last 7 days",
+        "range_last30" to "Last 30 days",
+        "range_all" to "Everything",
+        "range_between" to "Between two dates",
+        "range_from" to "From",
+        "range_to" to "To",
+        "left_out_ask_one" to "Leave one session out? It can't be read.",
+        "left_out_ask_many" to "Leave %1\$d sessions out? They can't be read.",
+        "left_out_yes" to "Leave out and go on",
     )
 
     @Test

@@ -3,6 +3,7 @@ package io.github.thyselfapp.flow
 import io.github.thyselfapp.session.Question
 import io.github.thyselfapp.session.newSession
 import io.github.thyselfapp.session.withFragment
+import io.github.thyselfapp.storage.HistoryEntry
 import io.github.thyselfapp.storage.StorageException.Kind
 import kotlinx.coroutines.launch
 import kotlinx.datetime.Month
@@ -12,6 +13,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.time.Instant
 
 /** Following the list: only while told to, and not again by itself once it has ended with an error. */
 class HistoryListTest {
@@ -66,6 +68,26 @@ class HistoryListTest {
         shown.cancel()
         h.settle()
         assertEquals(0, h.storage.following)
+    }
+
+    @Test
+    fun thereAreSessionsOnceOneIsFinishedReadableOrNot() = historyTest { h ->
+        assertFalse(h.state.hasSessions)
+        h.showList()
+        assertFalse(h.state.hasSessions)
+        h.storage.show(listOf(HistoryEntry.Unreadable("broken", Instant.parse("2026-12-10T10:00:00Z"))))
+        h.settle()
+        assertTrue(h.state.hasSessions)
+    }
+
+    @Test
+    fun theUnfinishedSessionCanBeSharedOnceThereIsSomethingInIt() = historyTest { h ->
+        assertFalse(h.rig.state.canShare)
+        h.rig.begin()
+        assertFalse(h.rig.state.canShare)
+        h.rig.add("an invented worry")
+        assertTrue(h.rig.state.canShare)
+        assertFalse(h.rig.state.copy(underway = Underway.entries.first()).canShare)
     }
 
     @Test
