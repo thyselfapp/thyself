@@ -15,6 +15,7 @@ import io.github.thyselfapp.export.longDate
 import io.github.thyselfapp.export.orderedAnswers
 import io.github.thyselfapp.flow.HistoryAt
 import io.github.thyselfapp.flow.HistoryFlow
+import io.github.thyselfapp.flow.HistoryPage
 import io.github.thyselfapp.flow.HistoryState
 import io.github.thyselfapp.session.Fragment
 import io.github.thyselfapp.session.Mode
@@ -23,6 +24,7 @@ import io.github.thyselfapp.session.hasWriting
 import io.github.thyselfapp.shared.resources.Res
 import io.github.thyselfapp.shared.resources.copy
 import io.github.thyselfapp.shared.resources.export_comes_to
+import io.github.thyselfapp.shared.resources.export_not_finished
 import io.github.thyselfapp.shared.resources.export_started_full
 import io.github.thyselfapp.shared.resources.export_started_short
 import io.github.thyselfapp.shared.resources.left_out
@@ -34,10 +36,12 @@ import io.github.thyselfapp.ui.ScreenColumn
 import io.github.thyselfapp.ui.Thyself
 import org.jetbrains.compose.resources.stringResource
 
-/** One finished session to read, share, copy or delete. Its date is there before it's been read. */
+/**
+ * One [session] to read, share, copy or delete. Its date is there before it's been read. The unfinished one has no
+ * Delete, because the start screen does.
+ */
 @Composable
-internal fun ReadingPage(state: HistoryState, at: HistoryAt, flow: HistoryFlow, sink: ExportSink) {
-    val session = state.session
+internal fun ReadingPage(state: HistoryState, at: HistoryAt, flow: HistoryFlow, sink: ExportSink, session: Session?) {
     ScreenColumn {
         BackButton(at, flow)
         val date = session?.date ?: state.entries.firstOrNull { it.id == at.sessionId }?.date
@@ -53,11 +57,13 @@ internal fun ReadingPage(state: HistoryState, at: HistoryAt, flow: HistoryFlow, 
                 Modifier.padding(top = 8.dp),
                 ActionStyle.Quiet,
             )
-            ActionButton(
-                stringResource(Res.string.session_delete),
-                { flow.delete(at) },
-                style = ActionStyle.Quiet,
-            )
+            if (at.page == HistoryPage.READING) {
+                ActionButton(
+                    stringResource(Res.string.session_delete),
+                    { flow.delete(at) },
+                    style = ActionStyle.Quiet,
+                )
+            }
         }
     }
 }
@@ -68,6 +74,9 @@ internal fun SessionText(session: Session) {
     val type = Thyself.type
     val started = if (session.mode == Mode.FULL) Res.string.export_started_full else Res.string.export_started_short
     Words(stringResource(started, session.time.clock()), type.small, top = 8.dp, quiet = true)
+    if (session.finishedAt == null) {
+        Words(stringResource(Res.string.export_not_finished), type.small, top = 4.dp, quiet = true)
+    }
     for (notes in session.notes.sortedBy { it.question }) {
         Words(notes.text, type.heading, top = 32.dp, heading = true)
         for (fragment in notes.fragments) FragmentText(fragment)

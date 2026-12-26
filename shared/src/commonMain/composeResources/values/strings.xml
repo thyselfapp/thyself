@@ -64,4 +64,15 @@
     <string name="cannot_share">Sharing didn't start.</string>
     <string name="cannot_copy">It couldn't be copied.</string>
     <string name="cache_full">Your phone is out of space, so this couldn't be shared.</string>
+    <string name="draft_export">Share or copy it</string>
+    <string name="range_title">Share several sessions</string>
+    <string name="range_last7">Last 7 days</string>
+    <string name="range_last30">Last 30 days</string>
+    <string name="range_all">Everything</string>
+    <string name="range_between">Between two dates</string>
+    <string name="range_from">From</string>
+    <string name="range_to">To</string>
+    <string name="left_out_ask_one">Leave one session out? It can't be read.</string>
+    <string name="left_out_ask_many">Leave %1$d sessions out? They can't be read.</string>
+    <string name="left_out_yes">Leave out and go on</string>
 </resources>

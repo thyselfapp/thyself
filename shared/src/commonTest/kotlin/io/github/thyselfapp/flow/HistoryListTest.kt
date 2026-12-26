@@ -1,8 +1,10 @@
 package io.github.thyselfapp.flow
 
+import io.github.thyselfapp.session.Mode
 import io.github.thyselfapp.session.Question
 import io.github.thyselfapp.session.newSession
 import io.github.thyselfapp.session.withFragment
+import io.github.thyselfapp.storage.HistoryEntry
 import io.github.thyselfapp.storage.StorageException.Kind
 import kotlinx.coroutines.launch
 import kotlinx.datetime.Month
@@ -12,6 +14,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.time.Instant
 
 /** Following the list: only while told to, and not again by itself once it has ended with an error. */
 class HistoryListTest {
@@ -61,17 +64,52 @@ class HistoryListTest {
         h.flow.back(h.at)
         h.settle()
         assertEquals(0, h.storage.following)
-        h.flow.showList()
+        h.rig.flow.back(h.rig.w.at)
         h.settle()
+        assertEquals(1, h.storage.following)
         shown.cancel()
         h.settle()
         assertEquals(0, h.storage.following)
     }
 
     @Test
+    fun thereAreSessionsOnceOneIsFinishedReadableOrNot() = historyTest { h ->
+        assertFalse(h.state.hasSessions)
+        h.showList()
+        assertFalse(h.state.hasSessions)
+        h.storage.show(listOf(HistoryEntry.Unreadable("broken", Instant.parse("2026-12-10T10:00:00Z"))))
+        h.settle()
+        assertTrue(h.state.hasSessions)
+    }
+
+    @Test
+    fun theUnfinishedSessionCanBeSharedOnceThereIsSomethingInIt() = historyTest { h ->
+        assertFalse(h.rig.state.canShare)
+        h.rig.begin()
+        assertFalse(h.rig.state.canShare)
+        h.rig.add("an invented worry")
+        assertTrue(h.rig.state.canShare)
+        assertFalse(h.rig.state.copy(underway = Underway.entries.first()).canShare)
+    }
+
+    @Test
+    fun aTapOnPastSessionsWhileASessionStartsDoesNothing() = historyTest { h ->
+        h.rig.load()
+        h.rig.flow.start(Mode.FULL)
+        assertEquals(Underway.STARTING, h.rig.state.underway)
+        h.flow.showList()
+        assertNull(h.state.page)
+        h.settle()
+        assertEquals(Screen.WRITING, h.rig.state.screen)
+        h.flow.showList()
+        assertNull(h.state.page)
+    }
+
+    @Test
     fun aWindowThatClosesDoesNotEndItForAnother() = historyTest { h ->
         val one = h.rig.scope.launch { h.flow.followWhileShown() }
         val other = h.rig.scope.launch { h.flow.followWhileShown() }
+        h.rig.load()
         h.flow.showList()
         h.settle()
         assertEquals(1, h.storage.following)

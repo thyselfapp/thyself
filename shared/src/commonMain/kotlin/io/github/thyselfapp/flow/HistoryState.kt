@@ -94,6 +94,9 @@ data class HistoryState(
 
     val idle get() = underway == null && !askDelete && leaveOut == null
 
+    /** There's a finished session, readable or not. */
+    val hasSessions get() = !months.isNullOrEmpty()
+
     internal val entries get() = months.orEmpty().flatMap { it.rows }
 
     /** The dates to pick From and To from, newest first. */

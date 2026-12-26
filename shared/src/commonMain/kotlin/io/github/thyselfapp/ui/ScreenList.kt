@@ -1,19 +1,17 @@
 package io.github.thyselfapp.ui
 
-import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.safeDrawing
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 
 /**
  * [ScreenColumn] for a page that can be thousands of rows long: it only makes what's in view. [state] is the caller's,
@@ -21,14 +19,13 @@ import androidx.compose.ui.Modifier
  */
 @Composable
 fun ScreenList(state: LazyListState, content: LazyListScope.() -> Unit) {
-    Box(
-        Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing),
-        contentAlignment = Alignment.TopCenter,
-    ) {
+    BoxWithConstraints(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
+        // The list is as wide as the window and its rows aren't, so a swipe beside them scrolls it too.
+        val beside = maxOf((maxWidth - MaxWidth) / 2, 0.dp)
         LazyColumn(
-            Modifier.widthIn(max = MaxWidth).fillMaxWidth(),
+            Modifier.fillMaxSize(),
             state,
-            contentPadding = PaddingValues(PagePadding),
+            contentPadding = PaddingValues(horizontal = beside + PagePadding, vertical = PagePadding),
             content = content,
         )
     }

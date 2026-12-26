@@ -22,9 +22,9 @@ import androidx.compose.ui.unit.dp
 private val RowShape = RoundedCornerShape(12.dp)
 private const val PRESSED_ALPHA = 0.14f
 
-/** A row of a list, as wide as the page: one button, which a screen reader reads as [title] and then [detail]. */
+/** A row of a list, as wide as the page: one button, which a screen reader reads as [title] and then any [detail]. */
 @Composable
-fun ListRow(title: String, detail: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+fun ListRow(title: String, detail: String?, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val colors = Thyself.colors
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
@@ -42,7 +42,7 @@ fun ListRow(title: String, detail: String, onClick: () -> Unit, modifier: Modifi
         verticalArrangement = Arrangement.Center,
     ) {
         BasicText(title, style = Thyself.type.body.copy(color = colors.ink))
-        BasicText(detail, style = Thyself.type.small.copy(color = colors.quiet))
+        if (detail != null) BasicText(detail, style = Thyself.type.small.copy(color = colors.quiet))
     }
 }
 
