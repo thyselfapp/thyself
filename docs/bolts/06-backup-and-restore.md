@@ -24,7 +24,7 @@ Every session can be saved to one encrypted file, in a place the user picks, and
 
 1. The sessions are read, then encrypted, off the main thread, and decrypted once with the same key to see that they come back the same. If some can't be read, `left_out_ask_*` asks first, as for sharing. An unfinished one that can't be read counts too. If none can, `none_readable`, and nothing is written. The passphrase isn't kept while the question is open: yes takes it from the fields again, and turning the phone, which empties them, closes the question. `BackupFlow` itself refuses a passphrase that's too easy to guess or two that differ, whatever the button does.
 2. The passphrase is dropped, and only then does Android's picker open (`ACTION_CREATE_DOCUMENT`, `application/json`, `thyself-backup-2026-12-08.json`). While another app is in front, Thyself holds only the encrypted bytes.
-3. The file picked is opened first. If it has a single byte in it, it's left alone and `backup_not_empty` is shown.
+3. The file picked is opened first. If it has a single byte in it, it's left alone and `backup_not_empty` is shown. Only a file that was opened and read as empty is written to: if it can't be read, it's `backup_failed`.
 4. The bytes are written (mode `wt`), read back and compared. Only when they're equal does the app say it's saved. Otherwise it says that saving failed.
 
 Leaving the picker writes nothing. If Android closed the app behind the picker, the bytes are gone, and the app opens on the Backup page with `backup_failed`. If that happened behind the picker for restoring, nothing is lost: the app reads the file picked and opens on the page for its passphrase. If it was closed while writing, nothing can tell the user, but half a file opens nowhere, and `backup_saved` was never shown.
@@ -35,7 +35,7 @@ Leaving the picker writes nothing. If Android closed the app behind the picker, 
 
 The unfinished session is the one `SessionFlow` holds, as in bolt 5, unless it's empty.
 
-**The limit is 16 MB for the whole file** (16,777,216 bytes), for saving and for restoring, so nothing is saved that couldn't be restored. A session is a few thousand characters, so that's some 3,000 of them. It's checked before the picker opens, and above it `backup_too_big` is shown. PR 1 measures on the emulator that a file of that size can be both saved and opened in a heap of 128 MB, so that a small phone can open what a large one saved. If it can't, the limit goes down in this spec first.
+**The limit is 16 MB for the whole file** (16,777,216 bytes), for saving and for restoring, so nothing is saved that couldn't be restored. A session is a few thousand characters, so that's some 3,000 of them. It's checked before the picker opens, and above it `backup_too_big` is shown. PR 1 measures on the emulator that a file of that size can be both saved and opened in a heap of 128 MB, so that a small phone can open what a large one saved. If it can't, the limit goes down in this spec first. PR 4 measures it again with the check's word lists loaded, which stay in memory.
 
 ### Restoring
 
@@ -87,11 +87,11 @@ What the file shows without the passphrase: that it's a Thyself backup, its date
 
 ### State
 
-`BackupFlow` is a plain class in shared code like `HistoryFlow`: one immutable state, changed by compare-and-set, one thing under way at a time, and taps that carry the page they were drawn for. It's given an interface over the store, the `SessionFlow`, a `BackupCipher`, and with a tap the activity's `BackupFiles`. The Android halves are `AndroidBackupCipher` and `AndroidBackupFiles`.
+`BackupFlow` is a plain class in shared code like `HistoryFlow`: one immutable state, changed by compare-and-set, one thing under way at a time, and taps that carry the page they were drawn for. It's given an interface over the store, the `SessionFlow`, a `BackupCipher`, a `PassphraseCheck`, and with a tap the activity's `BackupFiles`. The Android halves are `AndroidBackupCipher` and `AndroidBackupFiles`.
 
 - **Back** closes a question, then goes back a page, and cancels reading, encrypting and decrypting. While the file is being written or sessions are being added, it does nothing.
 - **The passphrase** is in the page's fields and in the call that uses it, and nowhere else: not in the state, saved state, a log, an exception or a `toString`. The fields are emptied when the page is left or the passphrase has been used, except after `restore_wrong`. The app can't wipe it from memory, because Compose's text can't be wiped.
-- **How hard it is to guess** is asked of `PassphraseCheck`, an interface in shared code, whose Android half, `AndroidPassphraseCheck`, is the only place that uses nbvcxz. It's given the passphrase after NFC, only the first 100 characters because the time it takes grows fast with length, and says whether the estimate is at least 10^14. It runs off the main thread once typing pauses, and an answer for text that has changed since is dropped. Until there's an answer, or if the check fails, the button stays disabled. Only yes or no comes back: nbvcxz's own result, which holds the passphrase, isn't kept, and its advice isn't shown.
+- **How hard it is to guess** is asked of `PassphraseCheck`, an interface in shared code, whose Android half, `AndroidPassphraseCheck`, is the only place that uses nbvcxz. It's given the passphrase after NFC, only the first 100 characters because the time it takes grows fast with length, and says whether the estimate is at least 10^14. It runs off the main thread once typing pauses, and an answer for text that has changed since is dropped. Until there's an answer, `passphrase_checking` is shown and the button stays disabled. If the check fails, `passphrase_unchecked` is shown with `try_again`: anything thrown counts, an `Error` too, because that's what a missing word list gives, and what it says is dropped. nbvcxz stops looking for a better guess after half a second, so its limit is set to 5 seconds, for a slow phone to answer as a fast one does. On a phone set to Turkish or Azeri, a word with a capital I can count as harder to guess than it is. That's accepted. Only yes or no comes back: nbvcxz's own result, which holds the passphrase, isn't kept, and its advice isn't shown.
 - **The two fields** are compared after NFC, which is `BackupCipher`'s to do because shared code has nothing for it. **Open it** takes any passphrase, without the check, so that a later version with another check still opens every backup.
 - **Its keyboard** is Android's for passwords, so it isn't learned from. Pasting works. The fields' menu has only Paste and Select all, shown or hidden, so not Copy, Cut, Share or another app's action, and text can't be dragged out. Autofill stays off, as everywhere in the app.
 - **The shield** goes up when the page, a question or a message changes, as in bolt 5.
@@ -134,6 +134,8 @@ In `strings.xml`. Used again as they are: `back`, `cancel`, `try_again`, `cannot
 | `passphrase` / `passphrase_again` | Passphrase / The same passphrase again |
 | `passphrase_show` / `passphrase_hide` | Show it / Hide it |
 | `passphrase_easy` | That's too easy to guess. Try adding another word or two. |
+| `passphrase_checking` | Checking how hard it is to guess. |
+| `passphrase_unchecked` | The passphrase couldn't be checked, so the backup can't be saved yet. |
 | `passphrase_differs` | The two aren't the same yet. |
 | `backup_choose` | Choose where to save it |
 | `backup_working` | This takes a few seconds. |
@@ -170,7 +172,7 @@ On the JVM:
 - **Version 1 for good:** a backup of invented sessions is kept with the tests and has to open in every later version. That file is also opened once by another implementation of the same algorithms, recorded in the PR, so the description above is true.
 - **PBKDF2 and AES-GCM** against published test vectors.
 - **The passphrase:** both forms of `é` open the same file; a changed letter, space or capital doesn't.
-- **The check:** `password1234`, `iloveyou2026!`, `correct horse battery staple`, a keyboard row, one character 40 times and three random words are refused; four random words from a fixed list, with spaces, pass. 1,000 characters are answered in time. An answer that comes after the text has changed changes nothing.
+- **The check:** `password1234`, `iloveyou2026!`, `correct horse battery staple`, a keyboard row, one character 40 times and three random words are refused; four random words from a fixed list, with spaces, pass. 1,000 characters are answered in time. An answer that comes after the text has changed changes nothing. A check that throws an `Error` gives its message, and trying again works.
 - **A changed file:** one bit of each field, a cut file, an empty one, fields missing or doubled, `iterations` outside the limits, a higher version with other fields. Each step of the reading order. Each gives a message, and nothing else.
 - **`add`:** IDs that are there already, twice in the file, an unfinished one with and without one here, one held by `SessionFlow` and not saved, a full disk in the middle, and a row that was there stays exactly as it was.
 - **The groups:** unfinished here and finished in the backup, and the other way round; unreadable here; each one alone and all together, with the lines shown for them.
