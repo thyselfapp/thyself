@@ -184,8 +184,12 @@ class HistoryFlow internal constructor(
 
     // Pages
 
+    // The start screen as it can be tapped. A late tap, once a session is starting or has started, does nothing.
+    private fun startScreen() = session.state.value.takeIf { it.screen == Screen.START && it.idle }
+
     /** The start screen's Past sessions. */
     fun showList() {
+        if (startScreen() == null) return
         update { s -> if (s.page == null) s.copy(page = LIST, notice = null) else null }
     }
 
@@ -199,7 +203,7 @@ class HistoryFlow internal constructor(
 
     /** The start screen's way to share the unfinished session [id], as [SessionFlow] holds it. */
     fun showUnfinished(id: String) {
-        val held = session.state.value.takeIf { it.idle }?.writing?.session
+        val held = startScreen()?.writing?.session
         if (held?.id != id || held.isEmpty()) return
         update { s -> if (s.page == null) s.copy(page = UNFINISHED, sessionId = id, notice = null) else null }
         closeIfGone(session.state.value.writing?.session?.id)

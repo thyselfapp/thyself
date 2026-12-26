@@ -80,7 +80,8 @@ internal fun StartScreen(state: FlowState, flow: SessionFlow, history: HistoryFl
 
             state.canStart -> Modes(flow)
         }
-        if (hasSessions) {
+        // Not while something is under way: what's above it goes then, and it would move to where that was tapped.
+        if (hasSessions && state.underway == null) {
             ActionButton(
                 stringResource(Res.string.history_title),
                 history::showList,

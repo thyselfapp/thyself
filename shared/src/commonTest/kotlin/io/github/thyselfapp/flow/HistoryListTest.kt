@@ -1,5 +1,6 @@
 package io.github.thyselfapp.flow
 
+import io.github.thyselfapp.session.Mode
 import io.github.thyselfapp.session.Question
 import io.github.thyselfapp.session.newSession
 import io.github.thyselfapp.session.withFragment
@@ -63,8 +64,9 @@ class HistoryListTest {
         h.flow.back(h.at)
         h.settle()
         assertEquals(0, h.storage.following)
-        h.flow.showList()
+        h.rig.flow.back(h.rig.w.at)
         h.settle()
+        assertEquals(1, h.storage.following)
         shown.cancel()
         h.settle()
         assertEquals(0, h.storage.following)
@@ -91,9 +93,23 @@ class HistoryListTest {
     }
 
     @Test
+    fun aTapOnPastSessionsWhileASessionStartsDoesNothing() = historyTest { h ->
+        h.rig.load()
+        h.rig.flow.start(Mode.FULL)
+        assertEquals(Underway.STARTING, h.rig.state.underway)
+        h.flow.showList()
+        assertNull(h.state.page)
+        h.settle()
+        assertEquals(Screen.WRITING, h.rig.state.screen)
+        h.flow.showList()
+        assertNull(h.state.page)
+    }
+
+    @Test
     fun aWindowThatClosesDoesNotEndItForAnother() = historyTest { h ->
         val one = h.rig.scope.launch { h.flow.followWhileShown() }
         val other = h.rig.scope.launch { h.flow.followWhileShown() }
+        h.rig.load()
         h.flow.showList()
         h.settle()
         assertEquals(1, h.storage.following)
