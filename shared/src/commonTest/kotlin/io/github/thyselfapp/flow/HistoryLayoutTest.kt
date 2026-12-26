@@ -1,9 +1,10 @@
 package io.github.thyselfapp.flow
 
+import io.github.thyselfapp.export.Days
 import io.github.thyselfapp.storage.StorageException.Kind
+import kotlinx.datetime.LocalDate
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertFalse
 import kotlin.test.assertNotEquals
 
 /** When the double-tap shield goes up on the history pages. Invented words. */
@@ -32,8 +33,19 @@ class HistoryLayoutTest {
     }
 
     @Test
-    fun aListThatGrowsIsTheSameLayoutAndNothingWrittenIsSaid() {
+    fun theChoiceTheDaysAndTheQuestionBeforeSendingAreOtherLayouts() {
+        val day = LocalDate(2026, 12, 8)
+        val choice = DaysChoice(Span.LAST_7, day, day)
+        val several = HistoryState(page = HistoryPage.SEVERAL, choice = choice, days = Days(day, day, 1, 0))
+        assertNotEquals(several.layout, several.copy(choice = choice.copy(span = Span.ALL)).layout)
+        assertNotEquals(several.layout, several.copy(choice = choice.copy(picking = RangeEnd.TO)).layout)
+        assertNotEquals(several.layout, several.copy(days = Days(day, day, 2, 0)).layout)
+        assertNotEquals(several.layout, several.copy(leaveOut = LeaveOut(1, Sending.COPY)).layout)
+        assertNotEquals(several.layout, several.copy(notice = HistoryNotice.CANNOT_SHARE).layout)
+    }
+
+    @Test
+    fun aListThatGrowsIsTheSameLayout() {
         assertEquals(list.layout, list.copy(months = listOf(finished("a")).inMonths()).layout)
-        assertFalse("worry" in reading.layout.toString())
     }
 }

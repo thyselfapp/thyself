@@ -86,6 +86,26 @@ class HistoryPagesTest {
     }
 
     @Test
+    fun aLateErrorCantFillANewReadOfTheSameSession() = historyTest { h ->
+        h.twoSessions()
+        h.storage.hold("session", deaf = true)
+        h.storage.fail("session", Kind.OTHER)
+        h.flow.open(h.at, "a")
+        h.settle()
+        h.flow.back(h.at)
+        h.storage.release("session")
+        h.storage.fail("session", null)
+        h.storage.hold("session")
+        h.flow.open(h.at, "a")
+        h.settle()
+        assertEquals(HistoryUnderway.READING, h.state.underway)
+        h.storage.release("session")
+        h.settle()
+        assertNull(h.state.message)
+        assertEquals(h.storage.sessions["a"], h.state.session)
+    }
+
+    @Test
     fun aLateResultCantFillAnotherSession() = historyTest { h ->
         h.twoSessions()
         h.storage.hold("session", deaf = true)
