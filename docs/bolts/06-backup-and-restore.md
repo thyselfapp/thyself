@@ -6,9 +6,9 @@ Every session can be saved to one encrypted file, in a place the user picks, and
 
 - **A restore only adds.** A session whose ID is already on the phone is left as it is, whatever the file has. Nothing is ever overwritten or deleted. If the backup's copy isn't the same, the app says so, so that nobody throws away a file that has more in it.
 - **The unfinished session is in the backup too.** A phone can break in the middle of one. It's added back only if the phone has no unfinished session, readable or not, because there can be one at a time. Otherwise the app says so, and it stays in the file.
-- **A passphrase of at least 12 characters, typed twice.** The app can't check that it's a good one, and suggests four or more words. There's no way back without it, and the app says so before anything is written.
+- **A passphrase that's hard to guess, typed twice.** [nbvcxz](https://github.com/GoSimpleLLC/nbvcxz) estimates how many guesses it would take, on the phone, from lists of common passwords, words and names, and from patterns such as dates and keyboard rows. The app wants at least 10^14, and suggests four or more random words. There's no rule about length or kinds of characters. It's an estimate: a line from a song can pass and still be a poor choice. There's no way back without it, and the app says so before anything is written.
 - **An earlier backup is never written over.** If the user picks a file that has something in it, nothing is written, and the app asks for another name. The app never deletes a file either, so an empty or half-written one can stay behind when saving fails. That's accepted: it opens nowhere, and deleting the wrong file would be worse.
-- **The key comes from PBKDF2.** Something that needs a lot of memory too, such as Argon2id, would be harder to guess against, but Android has none and the app takes no dependency for it. So the length of the passphrase matters more, hence the 12.
+- **The key comes from PBKDF2.** Something that needs a lot of memory too, such as Argon2id, would be harder to guess against, but Android has none and the app takes no dependency for it. So the passphrase itself matters more, hence the check.
 - **The format has its own types,** apart from the database's. A change to one doesn't change the other, and version 1 stays readable for good.
 
 ## In scope
@@ -17,12 +17,12 @@ Every session can be saved to one encrypted file, in a place the user picks, and
 
 - **Start screen:** a quiet **Backup** button, last of the buttons, while nothing is under way, the database can be used and it's known whether there's an unfinished session. Unlike Past sessions, it's shown with no sessions too, because that's when someone restores. Bolt 7 may move it to the settings.
 - **Backup:** what it is in two sentences (`backup_about`), then **Save a backup**, disabled if there's no session with something in it, and **Restore from a backup**.
-- **Saving:** `backup_lost`, `backup_words`, two fields for the passphrase, a button to show or hide both, and **Choose where to save it**, enabled when the two are equal and long enough. What's still wrong is said under the fields.
+- **Saving:** `backup_lost`, `backup_words`, two fields for the passphrase, a button to show or hide both, and **Choose where to save it**, enabled when the two are equal and hard enough to guess. What's still wrong is said under the fields.
 - **Restoring:** Android's picker first, then one passphrase field and **Open it**. Then how many sessions the file has and how many of them would be added, and **Add them**, if there are any. Nothing is added before that tap.
 
 ### Saving
 
-1. The sessions are read, then encrypted, off the main thread, and decrypted once with the same key to see that they come back the same. If some can't be read, `left_out_ask_*` asks first, as for sharing. An unfinished one that can't be read counts too. If none can, `none_readable`, and nothing is written. The passphrase isn't kept while the question is open: yes takes it from the fields again, and turning the phone, which empties them, closes the question. `BackupFlow` itself refuses a passphrase that's too short or two that differ, whatever the button does.
+1. The sessions are read, then encrypted, off the main thread, and decrypted once with the same key to see that they come back the same. If some can't be read, `left_out_ask_*` asks first, as for sharing. An unfinished one that can't be read counts too. If none can, `none_readable`, and nothing is written. The passphrase isn't kept while the question is open: yes takes it from the fields again, and turning the phone, which empties them, closes the question. `BackupFlow` itself refuses a passphrase that's too easy to guess or two that differ, whatever the button does.
 2. The passphrase is dropped, and only then does Android's picker open (`ACTION_CREATE_DOCUMENT`, `application/json`, `thyself-backup-2026-12-08.json`). While another app is in front, Thyself holds only the encrypted bytes.
 3. The file picked is opened first. If it has a single byte in it, it's left alone and `backup_not_empty` is shown.
 4. The bytes are written (mode `wt`), read back and compared. Only when they're equal does the app say it's saved. Otherwise it says that saving failed.
@@ -91,7 +91,8 @@ What the file shows without the passphrase: that it's a Thyself backup, its date
 
 - **Back** closes a question, then goes back a page, and cancels reading, encrypting and decrypting. While the file is being written or sessions are being added, it does nothing.
 - **The passphrase** is in the page's fields and in the call that uses it, and nowhere else: not in the state, saved state, a log, an exception or a `toString`. The fields are emptied when the page is left or the passphrase has been used, except after `restore_wrong`. The app can't wipe it from memory, because Compose's text can't be wiped.
-- **Its length** is counted in Unicode code points, and the two fields are compared, after NFC, which is `BackupCipher`'s to do because shared code has nothing for it. **Open it** takes any length.
+- **How hard it is to guess** is asked of `PassphraseCheck`, an interface in shared code, whose Android half, `AndroidPassphraseCheck`, is the only place that uses nbvcxz. It's given the passphrase after NFC, only the first 100 characters because the time it takes grows fast with length, and says whether the estimate is at least 10^14. It runs off the main thread once typing pauses, and an answer for text that has changed since is dropped. Until there's an answer, or if the check fails, the button stays disabled. Only yes or no comes back: nbvcxz's own result, which holds the passphrase, isn't kept, and its advice isn't shown.
+- **The two fields** are compared after NFC, which is `BackupCipher`'s to do because shared code has nothing for it. **Open it** takes any passphrase, without the check, so that a later version with another check still opens every backup.
 - **Its keyboard** is Android's for passwords, so it isn't learned from. Pasting works. The fields' menu has only Paste and Select all, shown or hidden, so not Copy, Cut, Share or another app's action, and text can't be dragged out. Autofill stays off, as everywhere in the app.
 - **The shield** goes up when the page, a question or a message changes, as in bolt 5.
 - **Turning the phone** keeps the page, and empties the fields.
@@ -129,10 +130,10 @@ In `strings.xml`. Used again as they are: `back`, `cancel`, `try_again`, `cannot
 | `backup_save` | Save a backup |
 | `restore_start` | Restore from a backup |
 | `backup_lost` | Without the passphrase, nobody can open the backup, and that includes you. Thyself doesn't keep it, so write it down somewhere safe. |
-| `backup_words` | At least 12 characters. Four or more words that don't belong together work well. |
+| `backup_words` | Four or more random words with spaces between them work well. Avoid names, dates and well-known phrases. |
 | `passphrase` / `passphrase_again` | Passphrase / The same passphrase again |
 | `passphrase_show` / `passphrase_hide` | Show it / Hide it |
-| `passphrase_short` | That's under 12 characters. |
+| `passphrase_easy` | That's too easy to guess. Try adding another word or two. |
 | `passphrase_differs` | The two aren't the same yet. |
 | `backup_choose` | Choose where to save it |
 | `backup_working` | This takes a few seconds. |
@@ -169,14 +170,15 @@ On the JVM:
 - **Version 1 for good:** a backup of invented sessions is kept with the tests and has to open in every later version. That file is also opened once by another implementation of the same algorithms, recorded in the PR, so the description above is true.
 - **PBKDF2 and AES-GCM** against published test vectors.
 - **The passphrase:** both forms of `é` open the same file; a changed letter, space or capital doesn't.
+- **The check:** `password1234`, `iloveyou2026!`, `correct horse battery staple`, a keyboard row, one character 40 times and three random words are refused; four random words from a fixed list, with spaces, pass. 1,000 characters are answered in time. An answer that comes after the text has changed changes nothing.
 - **A changed file:** one bit of each field, a cut file, an empty one, fields missing or doubled, `iterations` outside the limits, a higher version with other fields. Each step of the reading order. Each gives a message, and nothing else.
 - **`add`:** IDs that are there already, twice in the file, an unfinished one with and without one here, one held by `SessionFlow` and not saved, a full disk in the middle, and a row that was there stays exactly as it was.
 - **The groups:** unfinished here and finished in the backup, and the other way round; unreadable here; each one alone and all together, with the lines shown for them.
 - **`draftAdded()`:** the added session can be continued, and nothing can be started before it's been read.
 - **`BackupFlow`:** each page and Back; every row of the messages table; late and double taps; the picker left; the activity gone or made again behind it; the phone turned at the question; sessions added between the numbers and the tap.
-- **The words stay in:** a marker word and a marker passphrase are in no `toString`, exception or message, and in no readable part of the file. `NoSavedStateTest` gets new bans: `ACTION_CREATE_DOCUMENT`, `ACTION_OPEN_DOCUMENT` and their `ActivityResultContracts`, `openOutputStream`, `openInputStream` and `openFileDescriptor` anywhere but `AndroidBackupFiles.kt`, and `javax.crypto` anywhere but `AndroidBackupCipher.kt`.
+- **The words stay in:** a marker word and a marker passphrase are in no `toString`, exception or message, and in no readable part of the file. `NoSavedStateTest` gets new bans: `ACTION_CREATE_DOCUMENT`, `ACTION_OPEN_DOCUMENT` and their `ActivityResultContracts`, `openOutputStream`, `openInputStream` and `openFileDescriptor` anywhere but `AndroidBackupFiles.kt`, `javax.crypto` anywhere but `AndroidBackupCipher.kt`, and `me.gosimple` anywhere but `AndroidPassphraseCheck.kt`.
 
-On an emulator (API 36), recorded in the PR: save, clear the app's data, restore, and compare the sessions; the test file opened by Android's own cryptography; how long the key takes; the picker left; the phone turned behind each picker; the app closed behind the picker; a full disk; an earlier backup picked again, unchanged afterwards; a file at the limit saved and opened in a 128 MB heap; every page in light, dark, 200% text and turned.
+On an emulator (API 36), recorded in the PR: save, clear the app's data, restore, and compare the sessions; the test file opened by Android's own cryptography; how long the key and the check take; the check in the release build, because its word lists are files inside the library; the picker left; the phone turned behind each picker; the app closed behind the picker; a full disk; an earlier backup picked again, unchanged afterwards; a file at the limit saved and opened in a 128 MB heap; every page in light, dark, 200% text and turned.
 
 Not tested: cloud storage apps behind the picker, and Android 15 or older.
 
@@ -186,7 +188,8 @@ Not tested: cloud storage apps behind the picker, and Android 15 or older.
 - **The user's words outside the database:** encrypted as above, in the one file the user picks. Never unencrypted, also not in a temporary file.
 - **Android's pickers:** `ACTION_CREATE_DOCUMENT` with `application/json`, and `ACTION_OPEN_DOCUMENT` with `*/*`, because apps name the type of such a file differently. The app writes only to a file that was empty when it was picked, only reads one picked for restoring, and deletes none.
 - **Writing to the database:** `SessionStore.add`, which only inserts. No change to the schema, a migration or a `.sq` file.
-- **No permission, no manifest change, no dependency,** and nothing in a build script. The picker needs [no permission](https://developer.android.com/training/data-storage/shared/documents-files).
+- **One dependency:** `me.gosimple:nbvcxz`, version 1.5.1, in `shared`'s Android code. MIT licence, no dependencies of its own, no network, about 0.75 MB, most of it word lists. A line in a build script is a protected path, so its PR is high all the same, and the maintainer approves it.
+- **No permission and no manifest change.** The picker needs [no permission](https://developer.android.com/training/data-storage/shared/documents-files).
 
 ## Out of scope
 
@@ -204,7 +207,8 @@ Automatic or scheduled backups, more than one file at a time, choosing which ses
 | PR | Contents | Expected tier |
 |---|---|---|
 | 1 | The format, `AndroidBackupCipher` (in `shared`'s Android code, where the tests are), the limit, and the version 1 test file | medium, as this spec names the changes |
-| 2 | `SessionStore`: reading everything, and `add` | medium, as this spec names the changes |
-| 3 | `BackupFlow`, and `SessionFlow.draftAdded()` | medium |
-| 4 | `AndroidBackupFiles` and the source test's new rules | medium, as this spec names the changes |
-| 5 | The pages and the start screen's button | medium |
+| 2 | nbvcxz: the build script's line, the version and its checksums, nothing else | high |
+| 3 | `SessionStore`: reading everything, and `add` | medium, as this spec names the changes |
+| 4 | `BackupFlow`, `AndroidPassphraseCheck`, and `SessionFlow.draftAdded()` | medium |
+| 5 | `AndroidBackupFiles` and the source test's new rules | medium, as this spec names the changes |
+| 6 | The pages and the start screen's button | medium |
