@@ -180,6 +180,41 @@ class HistorySendingTest {
     }
 
     @Test
+    fun aYesThatComesAfterNoOrBackSendsNothing() = historyTest { h ->
+        h.several(unreadable = 1)
+        h.flow.share(h.at, h.sink)
+        h.settle()
+        val ask = h.state.leaveOut!!
+        h.flow.leaveOut(h.at, ask, yes = false, h.sink)
+        h.flow.leaveOut(h.at, ask, yes = true, h.sink)
+        h.settle()
+        assertEquals(0, h.sink.sent)
+        assertNull(h.state.underway)
+    }
+
+    @Test
+    fun backThatOnlyClosesTheDatesLetsTryAgainEnd() = historyTest { h ->
+        h.several()
+        h.flow.choose(h.at, Span.BETWEEN)
+        h.storage.fail("finishedBetween", Kind.OTHER)
+        h.flow.share(h.at, h.sink)
+        h.settle()
+        h.storage.fail("finishedBetween", null)
+        h.flow.pick(h.at, RangeEnd.FROM)
+        h.storage.hold("finishedBetween")
+        h.flow.tryAgain(h.at, HistoryMessage.CANNOT_OPEN)
+        h.settle()
+        h.flow.back(h.at)
+        assertEquals(HistoryPage.SEVERAL, h.state.page)
+        assertNull(h.state.choice?.picking)
+        h.storage.release("finishedBetween")
+        h.settle()
+        assertNull(h.state.underway)
+        assertNull(h.state.message)
+        assertEquals(0, h.sink.sent)
+    }
+
+    @Test
     fun anotherNumberLeftOutAsksAgain() = historyTest { h ->
         h.several(unreadable = 1)
         h.flow.share(h.at, h.sink)

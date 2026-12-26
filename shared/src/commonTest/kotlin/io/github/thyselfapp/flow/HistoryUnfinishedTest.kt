@@ -4,6 +4,7 @@ import io.github.thyselfapp.export.renderSession
 import io.github.thyselfapp.session.Question
 import io.github.thyselfapp.session.newSession
 import io.github.thyselfapp.session.withFragment
+import io.github.thyselfapp.storage.StorageException.Kind
 import kotlinx.coroutines.CompletableDeferred
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -67,6 +68,29 @@ class HistoryUnfinishedTest {
         h.unfinished()
         h.deleteIt()
         assertNull(h.state.page)
+    }
+
+    @Test
+    fun itClosesWhenTheSessionIsFinished() = historyTest { h ->
+        h.unfinished()
+        h.rig.flow.continueDraft(h.rig.session.id)
+        h.rig.finish()
+        h.rig.flow.reply(h.rig.state.ask!!, yes = true)
+        h.settle()
+        assertNull(h.rig.state.writing)
+        assertNull(h.state.page)
+    }
+
+    @Test
+    fun closingItReadsAFailedListAgainAsTheStartScreenIsShown() = historyTest { h ->
+        h.flow.watch(true)
+        h.unfinished()
+        h.storage.end(Kind.OTHER)
+        h.settle()
+        h.storage.show(listOf(finished("a")))
+        h.deleteIt()
+        assertEquals(1, h.state.months?.size)
+        assertEquals(1, h.storage.following)
     }
 
     @Test

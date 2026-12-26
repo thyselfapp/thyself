@@ -5,6 +5,7 @@ import io.github.thyselfapp.storage.StorageException.Kind
 import kotlinx.datetime.LocalDate
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNotEquals
 
 /** When the double-tap shield goes up on the history pages. Invented words. */
@@ -45,7 +46,8 @@ class HistoryLayoutTest {
     }
 
     @Test
-    fun aListThatGrowsIsTheSameLayout() {
+    fun aListThatGrowsIsTheSameLayoutAndNothingWrittenIsSaid() {
         assertEquals(list.layout, list.copy(months = listOf(finished("a")).inMonths()).layout)
+        assertFalse("worry" in reading.layout.toString())
     }
 }

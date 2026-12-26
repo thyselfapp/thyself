@@ -90,6 +90,7 @@ class HistoryMessagesTest {
         val texts = listOf(
             h.state.toString(),
             h.state.at.toString(),
+            h.state.layout.toString(),
             h.state.message.toString(),
             h.state.months.toString(),
             h.state.session.toString(),

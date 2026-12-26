@@ -191,7 +191,9 @@ class HistoryFlow internal constructor(
         val gone = update { s ->
             if (s.page == UNFINISHED && s.sessionId != held && s.underway != SENDING) s.closed() else null
         }
-        if (gone != null) working?.cancel()
+        if (gone == null) return
+        working?.cancel()
+        startScreenShown()
     }
 
     /** Closes a question or the dates to pick from, or goes back a page, which cancels a read or a build. */
@@ -205,7 +207,8 @@ class HistoryFlow internal constructor(
                 else -> s.closed()
             }
         }
-        if (left != null) working?.cancel()
+        // Closing a question or the dates stays on the page, where what was begun still has to end.
+        if (left != null && left.page != at.page) working?.cancel()
         if (left != null && left.page == null) startScreenShown()
     }
 
