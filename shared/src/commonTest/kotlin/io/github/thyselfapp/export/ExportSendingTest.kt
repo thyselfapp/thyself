@@ -28,7 +28,7 @@ class ExportSendingTest {
     @Test
     fun aRangeOfOneDayHasTheSingleName() {
         val day = LocalDate(2026, 1, 2)
-        assertEquals(exportFileName(day), exportFileName(day, day))
+        assertEquals("thyself-2026-01-02.md", exportFileName(from = day, to = day))
     }
 
     @Test
