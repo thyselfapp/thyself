@@ -188,6 +188,14 @@ class BackupPassphraseTest {
         b.flow.passphraseTyped(b.at, "", HARD)
         assertEquals(BackupMessage.CANNOT_OPEN, b.state.message)
         assertEquals(false, b.state.canTryAgain)
+
+        // Only one of the two typed again, and one that's too easy.
+        for ((first, second) in listOf(HARD to "", "easy" to "easy")) {
+            b.flow.passphraseTyped(b.at, first, second)
+            b.settle()
+            assertEquals(BackupMessage.CANNOT_OPEN, b.state.message)
+            assertEquals(false, b.state.canTryAgain)
+        }
     }
 
     @Test

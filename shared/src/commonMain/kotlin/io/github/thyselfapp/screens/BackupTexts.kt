@@ -64,10 +64,10 @@ private val BackupMessage.words: StringResource?
         BackupMessage.ADDED -> null
     }
 
-/** As the table in the spec has it. While saving it takes the passphrase from the fields, so not with nothing there. */
+/** As the table in the spec has it. While saving it does what the save button does, so it's there when that works. */
 internal val BackupState.canTryAgain
     get() = when (message) {
-        BackupMessage.CANNOT_OPEN -> page != BackupPage.SAVING || strength != null
+        BackupMessage.CANNOT_OPEN -> page != BackupPage.SAVING || canSave
         BackupMessage.CANNOT_ADD, BackupMessage.CANNOT_ADD_FULL -> true
         else -> false
     }
