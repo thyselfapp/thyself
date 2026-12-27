@@ -14,10 +14,12 @@ import io.github.thyselfapp.flow.FlowState
 import io.github.thyselfapp.flow.Flows
 import io.github.thyselfapp.flow.HistoryState
 import io.github.thyselfapp.flow.Screen
+import io.github.thyselfapp.flow.SettingsState
 import io.github.thyselfapp.flow.layout
 import io.github.thyselfapp.screens.AskLayer
 import io.github.thyselfapp.screens.BackupScreen
 import io.github.thyselfapp.screens.HistoryScreen
+import io.github.thyselfapp.screens.SettingsScreen
 import io.github.thyselfapp.screens.StartScreen
 import io.github.thyselfapp.screens.StepScreen
 import io.github.thyselfapp.shared.resources.Res
@@ -44,11 +46,14 @@ fun App(flows: Flows, sink: ExportSink, files: BackupFiles, backHandler: BackHan
     val past = newestPast()
     val newestBackup = flows.backup.state.latest()
     val backup = newestBackup()
+    val newestSettings = flows.settings.state.latest()
+    val settings = newestSettings()
     LaunchedEffect(flow) { flow.load() }
     val writing = state.writing?.takeIf { state.screen == Screen.WRITING }
     // A question is answered no by Back wherever it's asked. Otherwise Back is the app's own on a step and on
-    // the pages of the history and the backup.
-    backHandler(writing != null || state.ask != null || past.page != null || backup.page != null) {
+    // the pages of the history, the backup and the settings.
+    val open = past.page != null || backup.page != null || settings.page != null
+    backHandler(writing != null || state.ask != null || open) {
         val now = newest()
         val w = now.writing
         val ask = now.ask
@@ -56,7 +61,9 @@ fun App(flows: Flows, sink: ExportSink, files: BackupFiles, backHandler: BackHan
             ask != null -> flow.reply(ask, yes = false)
 
             now.screen != Screen.WRITING || w == null ->
-                newestPast().at?.let(history::back) ?: newestBackup().at?.let(flows.backup::back)
+                newestPast().at?.let(history::back)
+                    ?: newestBackup().at?.let(flows.backup::back)
+                    ?: newestSettings().at?.let(flows.settings::back)
 
             w.listing.editing != null -> flow.cancelEdit(w.at)
 
@@ -69,10 +76,10 @@ fun App(flows: Flows, sink: ExportSink, files: BackupFiles, backHandler: BackHan
                 if (writing != null) {
                     StepScreen(state, writing, flow, newest)
                 } else {
-                    Pages(flows, state, past, backup, sink, files)
+                    Pages(flows, state, past, backup, settings, sink, files)
                 }
             }
-            TapShield(Triple(state.layout, past.layout, backup.layout))
+            TapShield(listOf(state.layout, past.layout, backup.layout, settings.layout))
         }
     }
 }
@@ -85,12 +92,14 @@ private fun Pages(
     state: FlowState,
     past: HistoryState,
     backup: BackupState,
+    settings: SettingsState,
     sink: ExportSink,
     files: BackupFiles,
 ) {
     when {
         past.page != null -> HistoryScreen(past, flows.history, sink, state.writing?.session)
         backup.page != null -> BackupScreen(backup, flows.backup, files, state.hasUnfinished || !past.hasNone)
+        settings.page != null -> SettingsScreen(settings, flows.settings)
         state.screen == Screen.START -> StartScreen(state, flows, past.hasSessions)
     }
 }

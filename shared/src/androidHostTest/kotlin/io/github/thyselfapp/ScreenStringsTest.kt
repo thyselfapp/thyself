@@ -158,6 +158,15 @@ class ScreenStringsTest {
         "restore_added_many" to "%1\$d sessions added.",
         "restore_failed" to "The sessions couldn't be added. Nothing on this phone has changed.",
         "restore_full" to "Your phone is out of space, so no sessions were added.",
+        "settings_title" to "Settings",
+        "setting_on" to "On",
+        "setting_off" to "Off",
+        "hide_title" to "Hide from screenshots",
+        "hide_about" to
+            "Keeps Thyself out of screenshots, screen recordings and the list of recent apps. " +
+            "Your keyboard can still show in a recording.",
+        "hide_with_lock" to "Always on while Thyself asks before opening.",
+        "setting_failed" to "That couldn't be saved, so nothing has changed.",
     )
 
     @Test

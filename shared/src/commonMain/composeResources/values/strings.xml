@@ -118,4 +118,11 @@
     <string name="restore_added_many">%1$d sessions added.</string>
     <string name="restore_failed">The sessions couldn't be added. Nothing on this phone has changed.</string>
     <string name="restore_full">Your phone is out of space, so no sessions were added.</string>
+    <string name="settings_title">Settings</string>
+    <string name="setting_on">On</string>
+    <string name="setting_off">Off</string>
+    <string name="hide_title">Hide from screenshots</string>
+    <string name="hide_about">Keeps Thyself out of screenshots, screen recordings and the list of recent apps. Your keyboard can still show in a recording.</string>
+    <string name="hide_with_lock">Always on while Thyself asks before opening.</string>
+    <string name="setting_failed">That couldn't be saved, so nothing has changed.</string>
 </resources>

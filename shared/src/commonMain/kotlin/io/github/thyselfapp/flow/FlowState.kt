@@ -142,6 +142,9 @@ data class FlowState(
     /** The database can be used, and it's known whether there's an unfinished session. */
     val canBackUp get() = screen == Screen.START && underway == null && !readFailed && file == null
 
+    /** The settings can be opened. They don't need the database. */
+    val canSet get() = screen == Screen.START && underway == null
+
     /** An empty session has nothing to lose, so nothing is said about saving it. */
     private val hasSomething get() = writing?.session?.isEmpty() == false
 
@@ -195,6 +198,7 @@ data class Layout(
     val fragments: Int,
     val chosen: List<String>,
     val canBackUp: Boolean,
+    val canSet: Boolean,
 )
 
 /** When this changes, something else can be under the finger. Typing doesn't change it. */
@@ -202,5 +206,5 @@ val FlowState.layout: Layout
     get() {
         val fragments = writing?.session?.notes.orEmpty().flatMap { it.fragments }
         val chosen = fragments.filter { it.chosen }.map { it.id }
-        return Layout(screen, message, ask, writing?.at, fragments.size, chosen, canBackUp)
+        return Layout(screen, message, ask, writing?.at, fragments.size, chosen, canBackUp, canSet)
     }

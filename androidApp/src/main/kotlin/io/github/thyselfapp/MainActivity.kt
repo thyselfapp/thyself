@@ -38,10 +38,10 @@ class MainActivity : ComponentActivity() {
     // drawn: lifecycleScope starts at once on the main thread. After that it follows the settings, also while the
     // activity isn't on screen.
     private fun hideAsSet() {
-        val settings = AppProcess.settings(this)
+        val settings = flows.settings.state
         lifecycleScope.launch {
             settings.collect {
-                if (it.hidden) window.addFlags(FLAG_SECURE) else window.clearFlags(FLAG_SECURE)
+                if (it.settings.hidden) window.addFlags(FLAG_SECURE) else window.clearFlags(FLAG_SECURE)
             }
         }
     }
