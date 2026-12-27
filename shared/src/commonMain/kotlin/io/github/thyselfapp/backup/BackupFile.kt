@@ -26,6 +26,7 @@ private val wholeNumber = Regex("[1-9][0-9]*")
 
 /** The bytes of a backup, or null if they'd be more than [BACKUP_LIMIT_BYTES]. They've been decrypted once to check. */
 fun writeBackup(sessions: List<Session>, passphrase: String, cipher: BackupCipher): ByteArray? {
+    require(passphrase.isNotEmpty()) { "No passphrase" }
     val salt = RandomField(cipher.randomBytes(SALT_BYTES))
     val nonce = RandomField(cipher.randomBytes(NONCE_BYTES))
     val header = Header(ITERATIONS, salt, nonce)
@@ -54,7 +55,8 @@ sealed interface BackupFile {
     class Locked internal constructor(private val header: Header, private val data: String) : BackupFile {
         /** Null if [passphrase] is another one or the file is damaged. Nobody can tell which. */
         fun open(passphrase: String, cipher: BackupCipher): OpenedBackup? =
-            decrypt(passphrase, cipher)?.let(::decodeSessions)
+            // None is saved without one, and Android makes no key of an empty one.
+            if (passphrase.isEmpty()) null else decrypt(passphrase, cipher)?.let(::decodeSessions)
 
         /** On its own, so that the encrypted bytes are gone before the sessions are read. */
         private fun decrypt(passphrase: String, cipher: BackupCipher): ByteArray? {

@@ -48,6 +48,13 @@ class BackupRefusedTest {
     }
 
     @Test
+    fun anEmptyPassphraseIsNeverMadeIntoAKey() {
+        assertFailsWith<IllegalArgumentException> { writeBackup(versionOneSessions, "", cipher) }
+        assertNull(open(versionOneFile(), ""))
+        assertEquals(0, cipher.keysAskedFor)
+    }
+
+    @Test
     fun aCipherWhoseWorkDoesntOpenIsFoundOutAtOnce() {
         val broken = object : BackupCipher by cipher {
             override fun encrypt(key: ByteArray, nonce: ByteArray, alsoChecked: ByteArray, plain: ByteArray) =
