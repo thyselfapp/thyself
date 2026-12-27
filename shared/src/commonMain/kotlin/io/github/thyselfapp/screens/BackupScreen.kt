@@ -109,7 +109,7 @@ internal fun Words(text: String, modifier: Modifier = Modifier) {
 @Composable
 internal fun BackupMessageLine(state: BackupState, onTryAgain: () -> Unit = {}) {
     val view = remember { BringIntoViewRequester() }
-    val again = stringResource(Res.string.try_again).takeIf { state.message?.canTryAgain == true }
+    val again = stringResource(Res.string.try_again).takeIf { state.canTryAgain }
     val lines = state.messageLines.map { it.text() }
     if (lines.isNotEmpty()) {
         MessageLine(

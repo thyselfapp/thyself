@@ -71,7 +71,7 @@ class BackupTextsTest {
     @Test
     fun onlyWhatCanWorkTheSecondTimeHasTryAgain() {
         val again = setOf(BackupMessage.CANNOT_OPEN, BackupMessage.CANNOT_ADD, BackupMessage.CANNOT_ADD_FULL)
-        assertEquals(again, BackupMessage.entries.filter { it.canTryAgain }.toSet())
+        assertEquals(again, BackupMessage.entries.filter { shown(it).canTryAgain }.toSet())
     }
 
     @Test

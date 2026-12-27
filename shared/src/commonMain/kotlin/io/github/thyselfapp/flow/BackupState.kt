@@ -180,9 +180,6 @@ internal fun BackupState.withoutTyped() =
 internal fun BackupState.begun(what: BackupUnderway) =
     copy(underway = what, turn = turn + 1, leaveOut = null, added = null, notice = null)
 
-/** While saving, Try again takes the passphrase from the fields, so with nothing in them it goes. */
-internal fun BackupState.withoutTryAgain() = if (notice == BackupMessage.CANNOT_OPEN) copy(notice = null) else this
-
 /** Ends what was under way, on the same page. */
 internal fun BackupState.ended(notice: BackupMessage? = null) = copy(underway = null, notice = notice)
 

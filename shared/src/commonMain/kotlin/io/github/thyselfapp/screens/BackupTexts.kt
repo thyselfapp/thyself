@@ -2,6 +2,7 @@ package io.github.thyselfapp.screens
 
 import androidx.compose.runtime.Composable
 import io.github.thyselfapp.flow.BackupMessage
+import io.github.thyselfapp.flow.BackupPage
 import io.github.thyselfapp.flow.BackupState
 import io.github.thyselfapp.flow.PassphraseProblem
 import io.github.thyselfapp.flow.RestoreNumbers
@@ -63,10 +64,13 @@ private val BackupMessage.words: StringResource?
         BackupMessage.ADDED -> null
     }
 
-/** Whether the message has Try again, as the table in the spec has them. */
-internal val BackupMessage.canTryAgain
-    get() = this == BackupMessage.CANNOT_OPEN || this == BackupMessage.CANNOT_ADD ||
-        this == BackupMessage.CANNOT_ADD_FULL
+/** As the table in the spec has it. While saving it takes the passphrase from the fields, so not with nothing there. */
+internal val BackupState.canTryAgain
+    get() = when (message) {
+        BackupMessage.CANNOT_OPEN -> page != BackupPage.SAVING || strength != null
+        BackupMessage.CANNOT_ADD, BackupMessage.CANNOT_ADD_FULL -> true
+        else -> false
+    }
 
 /** One of the app's texts, with the number in it if it has one. */
 internal data class Line(val words: StringResource, val count: Int? = null)
