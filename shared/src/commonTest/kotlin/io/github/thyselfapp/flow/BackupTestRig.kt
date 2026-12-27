@@ -39,6 +39,16 @@ internal object FakeCipher : BackupCipher {
     }
 }
 
+/** [FakeCipher], until it's [broken]. */
+internal class BreakingCipher : BackupCipher by FakeCipher {
+    var broken = false
+
+    override fun key(password: CharArray, salt: ByteArray, iterations: Int): ByteArray {
+        if (broken) throw NotImplementedError(INVENTED)
+        return FakeCipher.key(password, salt, iterations)
+    }
+}
+
 /** Holds calls until they're released, and makes them fail. */
 internal open class Holdable {
     private val failures = mutableMapOf<String, Throwable>()
@@ -136,11 +146,12 @@ internal class BackupRig(private val test: TestScope) {
     val rig = Rig(test)
     val storage = FakeBackupStorage(rig.storage)
     val files = FakeBackupFiles()
+    val cipher = BreakingCipher()
 
     /** What the check was asked, and what it says. */
     val checked = mutableListOf<String>()
     var check: (String) -> Boolean = { it.length > 12 }
-    val flow = BackupFlow(storage, rig.flow, FakeCipher, {
+    val flow = BackupFlow(storage, rig.flow, cipher, {
         checked += it
         check(it)
     }, { LocalDate(2026, 12, 8) }, rig.scope)

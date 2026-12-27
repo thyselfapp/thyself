@@ -93,10 +93,45 @@ class BackupPassphraseTest {
         b.type()
         b.save(HARD, "$HARD.")
         assertEquals(PassphraseProblem.DIFFERS, b.state.problem)
+        b.storage.fail("allFinished", Kind.OTHER)
+        b.save()
+        assertNull(b.state.problem)
+        b.storage.calls.clear()
         b.save("", "")
         assertEquals(emptyList(), b.storage.calls)
         assertEquals(emptyList(), b.files.calls)
         assertTrue(b.state.idle)
+    }
+
+    @Test
+    fun oneThatCantBeUsedIsTypedAgain() = backupTest { b ->
+        b.cipher.broken = true
+        b.showSaving(stored("a"))
+        b.type()
+        var before = b.state.emptied
+        b.save()
+        assertEquals(BackupMessage.FAILED, b.state.message)
+        assertEquals(before + 1, b.state.emptied)
+        assertEquals(false, b.state.canSave)
+        b.flow.back(b.at)
+        b.pick(backupOf(stored("a")))
+        before = b.state.emptied
+        b.open()
+        assertEquals(BackupMessage.FILE_UNREADABLE, b.state.message)
+        assertEquals(before + 1, b.state.emptied)
+        assertEquals(BackupPage.OPENING, b.state.page)
+    }
+
+    @Test
+    fun newFieldsOfAnEarlierVisitDontStopThisOnesCheck() = backupTest { b ->
+        b.showSaving()
+        val late = b.at
+        b.flow.back(late)
+        b.flow.showSaving(b.at)
+        b.flow.passphraseTyped(b.at, HARD, HARD)
+        b.flow.fieldsGone(late)
+        b.settle()
+        assertTrue(b.state.canSave)
     }
 
     @Test

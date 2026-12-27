@@ -1,7 +1,10 @@
 package io.github.thyselfapp.backup
 
+import me.gosimple.nbvcxz.resources.ConfigurationBuilder
+import me.gosimple.nbvcxz.resources.Dictionary
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.measureTime
@@ -33,11 +36,19 @@ class PassphraseCheckTest {
         for (passphrase in easy) assertEquals(false, check.hardToGuess(passphrase), passphrase)
     }
 
-    /** One from each list the library brings: if one of them isn't read whole, these are taken for random letters. */
+    /** The library doesn't say so itself. That the other tests here get an answer shows that all of them are whole. */
     @Test
-    fun aWordFromEachListIsKnown() {
-        val oneEach = listOf("maurolarastefy", "Bartholomew Bartholomew", "understandable", "Featherstonehaugh")
-        for (passphrase in oneEach) assertEquals(false, check.hardToGuess(passphrase), passphrase)
+    fun nothingIsJudgedWithoutEveryWordOfEveryList() {
+        val lists = ConfigurationBuilder.getDefaultDictionaries()
+        assertEquals(6, lists.size)
+        for (cut in lists) {
+            val words = cut.dictonary.entries.drop(1).associate { it.key to it.value }
+            val without = lists.map { if (it === cut) Dictionary(cut.dictionaryName, words, false) else it }
+            assertFailsWith<IllegalStateException> { AndroidPassphraseCheck { without }.hardToGuess("password1234") }
+            assertFailsWith<IllegalStateException> {
+                AndroidPassphraseCheck { lists - cut }.hardToGuess("password1234")
+            }
+        }
     }
 
     @Test

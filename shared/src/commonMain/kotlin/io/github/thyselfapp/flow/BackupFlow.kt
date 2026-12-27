@@ -45,6 +45,9 @@ private sealed interface Made {
 
     class SomeUnreadable(val count: Int) : Made
 
+    /** Encrypting, or not enough memory for it. */
+    data object Failed : Made
+
     /** Nothing to save, for the reason to be told, if there's one. */
     class Not(val message: BackupMessage?, val kind: Kind? = null) : Made
 }
@@ -170,7 +173,7 @@ class BackupFlow internal constructor(
 
     /** The fields are new, as after the phone was turned, and have nothing in them. A question about them closes. */
     fun fieldsGone(at: BackupAt) {
-        tap(at) { it.copy(strength = null, differs = false, leaveOut = null, typed = it.typed + 1) }
+        tap(at) { it.copy(strength = null, differs = false, leaveOut = null, typed = it.typed + 1) } ?: return
         checking?.cancel()
     }
 
@@ -239,12 +242,13 @@ class BackupFlow internal constructor(
             }
             // The check that was still to come was cancelled, so this is its answer.
             ends(from) { if (it.turned(from)) it else it.copy(strength = strength) }
-            val made = attempt { made(passphrase, leftOut) }.getOrElse { Made.Not(BackupMessage.FAILED) }
+            val made = attempt { made(passphrase, leftOut) }.getOrElse { Made.Failed }
             val next = ends(from) { s ->
                 when (made) {
                     is Made.Whole -> s.withoutTyped().copy(underway = CHOOSING_NEW, holding = made.file)
                     is Made.SomeUnreadable -> s.ended().copy(leaveOut = made.count.takeUnless { s.turned(from) })
                     is Made.Not -> s.ended(made.message)
+                    Made.Failed -> s.withoutTyped().ended(BackupMessage.FAILED)
                 }
             } ?: return@launch
             (made as? Made.Not)?.kind?.let(session::fileFailed)
