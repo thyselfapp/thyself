@@ -49,6 +49,8 @@ kotlin {
         }
         androidMain.dependencies {
             implementation(libs.sqldelight.android.driver)
+            // How hard a backup's passphrase is to guess.
+            implementation(libs.nbvcxz)
         }
         commonTest.dependencies {
             implementation(libs.kotlin.test)
