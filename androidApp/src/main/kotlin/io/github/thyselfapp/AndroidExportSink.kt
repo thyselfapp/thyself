@@ -16,6 +16,7 @@ import io.github.thyselfapp.export.ExportOutcome
 import io.github.thyselfapp.export.ExportSink
 import io.github.thyselfapp.export.withinExportLimit
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.withContext
 import java.io.IOException
 
@@ -26,6 +27,7 @@ import java.io.IOException
 class AndroidExportSink(
     private val activity: ComponentActivity,
     private val files: ExportFiles,
+    private val locked: StateFlow<Boolean>,
     private val io: CoroutineDispatcher,
     private val main: CoroutineDispatcher,
 ) : ExportSink {
@@ -70,10 +72,13 @@ class AndroidExportSink(
         addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
     }
 
-    // Not from an activity the user has left or turned: another app would come up over whatever they're doing.
+    // Not from an activity the user has left or turned: another app would come up over whatever they're doing. Nor over
+    // the locked page, as the sheet shows the first words. In a task of its own, Android closes it once it's left, so
+    // it isn't still there when the app has locked.
     private fun start(send: Intent): Boolean {
-        if (!activity.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) return false
-        activity.startActivity(Intent.createChooser(send, null))
+        val inFront = activity.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)
+        if (!inFront || locked.value) return false
+        activity.startActivity(Intent.createChooser(send, null).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         return true
     }
 
