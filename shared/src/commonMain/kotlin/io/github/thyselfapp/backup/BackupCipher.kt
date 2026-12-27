@@ -1,8 +1,8 @@
 package io.github.thyselfapp.backup
 
 /**
- * The cryptography a backup needs, which each platform has its own of. The file's layout isn't its concern. Nothing
- * here is for the main thread.
+ * The cryptography a backup needs, which each platform has its own of. The file's layout isn't its concern. Only
+ * [normalise] is quick enough for the main thread.
  */
 interface BackupCipher {
     /** [text] in Unicode's NFC, so that one word typed on two keyboards is one passphrase. */
