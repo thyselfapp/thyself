@@ -23,6 +23,7 @@ class MainActivity : ComponentActivity() {
         val flow = flow
         val history = AppProcess.history(this)
         val sink = AppProcess.sink(this)
+        AppProcess.registerPickers(this)
         lifecycleScope.launch { repeatOnLifecycle(Lifecycle.State.STARTED) { history.followWhileShown() } }
         setContent { App(flow, history, sink) { enabled, onBack -> BackHandler(enabled, onBack) } }
     }

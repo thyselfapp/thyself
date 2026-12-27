@@ -98,6 +98,18 @@ class BackupPagesTest {
     }
 
     @Test
+    fun backStopsTheWorkItselfAndNotOnlyItsAnswer() = backupTest { b ->
+        b.showSaving(stored("a"))
+        b.type()
+        b.storage.hold("allFinished")
+        b.save()
+        b.flow.back(b.at)
+        b.storage.release("allFinished")
+        b.settle()
+        assertEquals(0, b.cipher.keys)
+    }
+
+    @Test
     fun backCancelsReadingAFileAndComparing() = backupTest { b ->
         b.showBackup()
         b.pick(backupOf(stored("a")).apply { hold("read") })

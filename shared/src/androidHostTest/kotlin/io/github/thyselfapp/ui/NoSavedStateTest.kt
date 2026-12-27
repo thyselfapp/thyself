@@ -25,7 +25,7 @@ class NoSavedStateTest {
             "Popup(" to Regex("""\b\w*Popup\s*[({]"""),
         )
 
-    /** What sends the user's words out of the app, and the only files that may use it. */
+    /** What takes the user's words out of the app, or handles a passphrase, and the only files that may use it. */
     private val onlyIn =
         listOf(
             "ACTION_SEND",
@@ -39,7 +39,19 @@ class NoSavedStateTest {
             "LocalClipboardManager",
             "ClipEntry",
         ).associateWith { setOf("AndroidExportSink.kt") } +
-            ("FileProvider" to setOf("AndroidExportSink.kt", "ExportFileProvider.kt"))
+            ("FileProvider" to setOf("AndroidExportSink.kt", "ExportFileProvider.kt")) +
+            listOf(
+                "ACTION_CREATE_DOCUMENT",
+                "ACTION_OPEN_DOCUMENT",
+                "ActivityResultContracts",
+                "CreateDocument",
+                "OpenDocument",
+                "openOutputStream",
+                "openInputStream",
+                "openFileDescriptor",
+            ).associateWith { setOf("AndroidBackupFiles.kt") } +
+            ("javax.crypto" to setOf("AndroidBackupCipher.kt")) +
+            ("me.gosimple" to setOf("AndroidPassphraseCheck.kt"))
 
     private fun root(): File {
         var dir: File? = File("").absoluteFile
