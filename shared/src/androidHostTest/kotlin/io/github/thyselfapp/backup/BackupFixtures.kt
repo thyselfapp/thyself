@@ -1,50 +1,87 @@
 package io.github.thyselfapp.backup
 
-import io.github.thyselfapp.export.answer
-import io.github.thyselfapp.export.dangers
-import io.github.thyselfapp.export.frag
-import io.github.thyselfapp.export.missing
-import io.github.thyselfapp.export.session
-import io.github.thyselfapp.export.steps
 import io.github.thyselfapp.session.Answer
+import io.github.thyselfapp.session.Fragment
 import io.github.thyselfapp.session.Mode
+import io.github.thyselfapp.session.Question
+import io.github.thyselfapp.session.QuestionNotes
 import io.github.thyselfapp.session.Session
 import kotlinx.datetime.UtcOffset
 import kotlin.test.assertIs
+import kotlin.time.Instant
 
 /** The passphrase of version1.json. The é is one character here. */
 const val PASSPHRASE = "Invented caf\u00E9 words for a test"
 
+private val whatIsMissing = Answer(
+    "excited_missing",
+    "This exciting thing holds a clue to what is missing in your life; what might be missing?",
+    "Days outdoors.",
+)
+
+private fun threeQuestions(anxious: List<Fragment> = emptyList(), excited: List<Fragment> = emptyList()) = listOf(
+    QuestionNotes(Question.ANXIOUS, "What am I presently anxious about?", anxious),
+    QuestionNotes(Question.UPSET, "What am I presently upset about?", emptyList()),
+    QuestionNotes(Question.EXCITED, "What am I presently excited about?", excited),
+)
+
 /**
  * What's in version1.json, which has to open in every later version. So neither this list nor that file ever
- * changes. Invented, and made to read as invented.
+ * changes, and it takes nothing from other tests. Invented, and made to read as invented.
  */
 val versionOneSessions: List<Session> = listOf(
-    session(
+    Session(
         id = "v1-full",
-        startedAt = "2026-12-08T07:12:00.123Z",
+        startedAt = Instant.parse("2026-12-08T07:12:00.123Z"),
         offset = UtcOffset(hours = 13),
-        anxious = listOf(
-            frag(
-                "a1",
-                "the leaking tap \uD83D\uDE00",
-                chosen = true,
-                answers = listOf(
-                    answer(dangers, "A \"bigger\" stain,\nthen \\ a plumber."),
-                    Answer("retired_prompt", "A question from another version?", "Kept."),
+        mode = Mode.FULL,
+        finishedAt = Instant.parse("2026-12-08T07:32:00.123Z"),
+        notes = threeQuestions(
+            anxious = listOf(
+                Fragment(
+                    id = "a1",
+                    text = "the leaking tap \uD83D\uDE00",
+                    chosen = true,
+                    answers = listOf(
+                        Answer(
+                            "anxious_dangers",
+                            "What are the real dangers?",
+                            "A \"bigger\" stain,\nthen \\ a plumber.",
+                        ),
+                        Answer("retired_prompt", "A question from another version?", "Kept."),
+                    ),
+                    comesTo = "one phone call.",
                 ),
-                comesTo = "one phone call.",
+                Fragment(
+                    id = "a2",
+                    text = "half an emoji \uD83D and \u0000 end",
+                    chosen = false,
+                    answers = listOf(
+                        Answer("anxious_steps", "What steps do you need to take?", "Not chosen, but kept."),
+                    ),
+                    comesTo = "",
+                ),
             ),
-            frag("a2", "half an emoji \uD83D and \u0000 end", answers = listOf(answer(steps, "Not chosen, but kept."))),
+            excited = listOf(Fragment("e1", "line\u2028break <b>tags</b> $1 %s", true, emptyList(), "")),
         ),
-        excited = listOf(frag("e1", "line\u2028break <b>tags</b> $1 %s", chosen = true)),
     ),
-    session("v1-empty", "2026-12-09T23:59:59.999Z", Mode.SHORT, UtcOffset(hours = -3, minutes = -30)),
-    session(
+    Session(
+        id = "v1-empty",
+        startedAt = Instant.parse("2026-12-09T23:59:59.999Z"),
+        offset = UtcOffset(hours = -3, minutes = -30),
+        mode = Mode.SHORT,
+        finishedAt = Instant.parse("2026-12-10T00:19:59.999Z"),
+        notes = threeQuestions(),
+    ),
+    Session(
         id = "v1-unfinished",
-        startedAt = "2026-12-10T06:00:00Z",
-        finished = false,
-        excited = listOf(frag("e1", "the lake", chosen = true, answers = listOf(answer(missing, "Days outdoors.")))),
+        startedAt = Instant.parse("2026-12-10T06:00:00Z"),
+        offset = UtcOffset.ZERO,
+        mode = Mode.FULL,
+        finishedAt = null,
+        notes = threeQuestions(
+            excited = listOf(Fragment("e1", "the lake", true, listOf(whatIsMissing), "")),
+        ),
     ),
 )
 

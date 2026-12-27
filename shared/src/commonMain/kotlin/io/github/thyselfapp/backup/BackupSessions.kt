@@ -10,12 +10,14 @@ import io.github.thyselfapp.storage.decodeStart
 import io.github.thyselfapp.storage.escapeLoneSurrogates
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.descriptors.PrimitiveKind
 import kotlinx.serialization.descriptors.PrimitiveSerialDescriptor
+import kotlinx.serialization.encoding.CompositeDecoder
 import kotlinx.serialization.encoding.Decoder
 import kotlinx.serialization.encoding.Encoder
+import kotlinx.serialization.encoding.decodeStructure
 import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonDecoder
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
@@ -116,19 +118,47 @@ internal fun encodeSessions(sessions: List<Session>, limit: Int): ByteArray? {
     }
 }
 
-/** Null if it isn't an object with a list of sessions. One that can't be read is counted, and the others go on. */
-internal fun decodeSessions(bytes: ByteArray): OpenedBackup? {
-    val list = (parseOrNull(bytes) as? JsonObject)?.get("sessions") as? JsonArray ?: return null
-    val sessions = LinkedHashMap<String, Session>()
-    var unfinished: Session? = null
-    for (session in list.mapNotNull(::readSession)) {
-        val second = session.id in sessions || (session.finishedAt == null && unfinished != null)
-        if (!second) {
-            sessions[session.id] = session
-            if (session.finishedAt == null) unfinished = session
+@Serializable
+private class SavedSessions(@Serializable(with = OneAtATime::class) val sessions: OpenedBackup)
+
+/**
+ * Reads the list a session at a time. Thousands of sessions as JSON elements, all at once, need several times the
+ * memory of the sessions themselves, and a small phone doesn't have it.
+ */
+private object OneAtATime : KSerializer<OpenedBackup> {
+    private val list = ListSerializer(JsonElement.serializer())
+    override val descriptor = list.descriptor
+
+    override fun deserialize(decoder: Decoder): OpenedBackup = decoder.decodeStructure(descriptor) {
+        val sessions = mutableListOf<Session>()
+        val ids = mutableSetOf<String>()
+        var count = 0
+        while (true) {
+            val index = decodeElementIndex(descriptor)
+            if (index == CompositeDecoder.DECODE_DONE) break
+            count++
+            val element = decodeSerializableElement(descriptor, index, JsonElement.serializer())
+            val id = (element as? JsonObject)?.get("id").string()
+            val again = id != null && !ids.add(id)
+            readSession(element)?.takeUnless { again || it.secondUnfinishedIn(sessions) }?.let { sessions += it }
         }
+        OpenedBackup(sessions, bad = count - sessions.size)
     }
-    return OpenedBackup(sessions.values.toList(), bad = list.size - sessions.size)
+
+    private fun Session.secondUnfinishedIn(sessions: List<Session>) =
+        finishedAt == null && sessions.any { it.finishedAt == null }
+
+    override fun serialize(encoder: Encoder, value: OpenedBackup) = error("Only for reading")
+}
+
+private val outer = Json { ignoreUnknownKeys = true }
+
+/** Null if it isn't an object with a list of sessions. One that can't be read is counted, and the others go on. */
+internal fun decodeSessions(bytes: ByteArray): OpenedBackup? = try {
+    outer.decodeFromString(SavedSessions.serializer(), bytes.decodeToString(throwOnInvalidSequence = true)).sessions
+} catch (_: Exception) {
+    // As in parseOrNull.
+    null
 }
 
 /** Null if it isn't JSON in UTF-8. The library's message quotes what it was reading, so it isn't passed on. */

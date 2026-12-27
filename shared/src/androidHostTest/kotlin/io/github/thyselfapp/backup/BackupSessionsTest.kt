@@ -73,6 +73,7 @@ class BackupSessionsTest {
         val opened = decode(list(unfinished, unfinished.replace("v1-unfinished", "another"), one))
         assertEquals(1, opened.bad)
         assertEquals(listOf("v1-unfinished", "v1-full"), opened.sessions.map { it.id })
+        assertEquals(2, decode(list(one.replace("\"full\"", "\"long\""), one)).bad)
     }
 
     @Test

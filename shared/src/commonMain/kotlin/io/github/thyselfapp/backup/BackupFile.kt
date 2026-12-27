@@ -53,10 +53,14 @@ sealed interface BackupFile {
     /** It has everything a backup has, and what's in it still has to be decrypted. */
     class Locked internal constructor(private val header: Header, private val data: String) : BackupFile {
         /** Null if [passphrase] is another one or the file is damaged. Nobody can tell which. */
-        fun open(passphrase: String, cipher: BackupCipher): OpenedBackup? {
+        fun open(passphrase: String, cipher: BackupCipher): OpenedBackup? =
+            decrypt(passphrase, cipher)?.let(::decodeSessions)
+
+        /** On its own, so that the encrypted bytes are gone before the sessions are read. */
+        private fun decrypt(passphrase: String, cipher: BackupCipher): ByteArray? {
             val encrypted = data.fromBase64()?.takeIf { it.size >= TAG_BYTES } ?: return null
             val key = cipher.key(password(passphrase, cipher), header.salt.bytes, header.iterations)
-            return cipher.decrypt(key, header.nonce.bytes, header.alsoChecked(), encrypted)?.let(::decodeSessions)
+            return cipher.decrypt(key, header.nonce.bytes, header.alsoChecked(), encrypted)
         }
     }
 }
@@ -120,7 +124,7 @@ private fun password(passphrase: String, cipher: BackupCipher): CharArray {
     return digits
 }
 
-private fun JsonElement?.string() = (this as? JsonPrimitive)?.takeIf { it.isString }?.content
+internal fun JsonElement?.string() = (this as? JsonPrimitive)?.takeIf { it.isString }?.content
 
 private fun JsonElement?.random(size: Int) =
     string()?.let { text -> text.fromBase64()?.takeIf { it.size == size }?.let { RandomField(it, text) } }

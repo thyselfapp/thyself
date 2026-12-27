@@ -35,10 +35,14 @@ class BackupOpeningTest : ChangedFile() {
     @Test
     fun aFieldMoreIsIgnoredAndOfTwoTheLastCounts() {
         assertNotNull(locked(changed("{", """{"note":[1,{"a":null}],""").encodeToByteArray()).open(PASSPHRASE, cipher))
-        val salt = value("salt")
-        val other = "\"${"A".repeat(22)}==\""
-        assertNotNull(locked(changed("{", """{"salt":$other,""").encodeToByteArray()).open(PASSPHRASE, cipher))
-        assertOpensNothing(changed("\"salt\":$salt", "\"salt\":$salt,\"salt\":$other"), "a second salt")
+        for ((field, wrong) in mapOf("salt" to "${"A".repeat(22)}==", "nonce" to "A".repeat(16), "data" to "AAAA")) {
+            val first = changed("{", """{"$field":"$wrong",""")
+            assertNotNull(locked(first.encodeToByteArray()).open(PASSPHRASE, cipher), field)
+            assertOpensNothing(good.dropLast(1) + ""","$field":"$wrong"}""", "a second $field")
+        }
+        for (field in listOf("format", "version", "kdf", "iterations", "cipher")) {
+            assertNotABackup(good.dropLast(1) + ""","$field":"x"}""", "a second $field")
+        }
     }
 
     @Test
