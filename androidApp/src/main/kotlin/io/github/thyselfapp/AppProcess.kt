@@ -6,15 +6,12 @@ import androidx.activity.ComponentActivity
 import io.github.thyselfapp.backup.AndroidBackupCipher
 import io.github.thyselfapp.backup.AndroidPassphraseCheck
 import io.github.thyselfapp.export.ExportFiles
-import io.github.thyselfapp.export.ExportSink
-import io.github.thyselfapp.flow.BackupFiles
 import io.github.thyselfapp.flow.BackupFlow
 import io.github.thyselfapp.flow.Flows
 import io.github.thyselfapp.flow.HistoryFlow
 import io.github.thyselfapp.flow.SessionFlow
 import io.github.thyselfapp.flow.SettingsFlow
 import io.github.thyselfapp.lock.AppLock
-import io.github.thyselfapp.lock.Asker
 import io.github.thyselfapp.screens.LockTexts
 import io.github.thyselfapp.screens.loadExportText
 import io.github.thyselfapp.screens.loadLockTexts
@@ -51,17 +48,20 @@ object AppProcess {
 
     fun flows(context: Context): Flows = made(context).flows
 
-    /** For each new activity: asks for the PIN or fingerprint from it, and tells the lock when it comes and goes. */
-    fun asker(activity: ComponentActivity): Asker = made(activity).run { AndroidLock(activity, flows.lock, lockTexts) }
-
-    /** For each new activity: what Android's file pickers answer goes to the backup's flow. */
-    fun pickers(activity: ComponentActivity): BackupFiles =
-        made(activity).run { backupFiles.also { it.register(activity, flows.backup) } }
-
-    /** Shares and copies from the [activity] on screen. */
+    /**
+     * For each new activity, in `onCreate`. What Android's prompt for the PIN or fingerprint and its file pickers
+     * answer then comes to it, and it tells the lock when it comes and goes.
+     */
     @Suppress("InjectDispatcher") // The one place the dispatchers are chosen.
-    fun sink(activity: ComponentActivity): ExportSink =
-        made(activity).run { AndroidExportSink(activity, files, flows.lock.locked, Dispatchers.IO, Dispatchers.Main) }
+    fun phone(activity: ComponentActivity): Phone = made(activity).run {
+        backupFiles.register(activity, flows.backup)
+        Phone(
+            asker = AndroidLock(activity, flows.lock, lockTexts),
+            sink = AndroidExportSink(activity, files, flows.lock.locked, Dispatchers.IO, Dispatchers.Main),
+            files = backupFiles,
+            version = activity.packageManager.getPackageInfo(activity.packageName, 0).versionName.orEmpty(),
+        )
+    }
 
     @Suppress("InjectDispatcher") // The one place the scope for the process is made, and the dispatchers chosen.
     private fun make(app: Context): Made {

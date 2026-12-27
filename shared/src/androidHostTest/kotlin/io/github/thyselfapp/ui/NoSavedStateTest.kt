@@ -56,6 +56,7 @@ class NoSavedStateTest {
             listOf("SharedPreferences", "getSharedPreferences").associateWith { setOf("AndroidSettingsStore.kt") } +
             listOf("FLAG_SECURE", "clearFlags").associateWith { setOf("MainActivity.kt") } +
             listOf("androidx.biometric", "KeyguardManager").associateWith { setOf("AndroidLock.kt") } +
+            listOf("LocalUriHandler", "openUri", "ACTION_VIEW").associateWith { setOf("AboutScreen.kt") } +
             // Deprecated.
             ("createConfirmDeviceCredentialIntent" to emptySet()) +
             ("javax.crypto" to setOf("AndroidBackupCipher.kt")) +

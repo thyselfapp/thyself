@@ -133,4 +133,16 @@
     <string name="lock_ask">Unlock Thyself</string>
     <string name="lock_ask_change">Confirm it's you</string>
     <string name="lock_failed">Android couldn't ask for your PIN or fingerprint, so Thyself can't ask before opening.</string>
+    <string name="about_title">About Thyself</string>
+    <string name="about_version">Version %1$s</string>
+    <string name="about_private">Thyself keeps what you write on this phone. It can't use the internet, has no account and collects nothing. It hands your words to other apps only when you share them, copy them, save a backup or use the menu on selected text.</string>
+    <string name="about_keyboard">Your keyboard sees what you type. Thyself asks it not to learn from that, but what it does is up to the keyboard.</string>
+    <string name="about_article">Open the article</string>
+    <string name="about_archived">Open an archived copy</string>
+    <string name="about_not_endorsed">Thyself isn't made or endorsed by The School of Life.</string>
+    <string name="about_licence">Thyself is free software under the GNU General Public License, version 3 or later. It comes with no warranty.</string>
+    <string name="about_source">Open the source code</string>
+    <string name="link_failed">No app on this phone opened the link. The address is %1$s</string>
+    <string name="licences_title">Licences</string>
+    <string name="licences_about">Thyself is built with these.</string>
 </resources>

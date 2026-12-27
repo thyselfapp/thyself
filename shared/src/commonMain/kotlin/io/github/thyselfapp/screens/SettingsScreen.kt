@@ -9,18 +9,20 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import io.github.thyselfapp.Phone
 import io.github.thyselfapp.flow.SettingsAt
 import io.github.thyselfapp.flow.SettingsFlow
 import io.github.thyselfapp.flow.SettingsMessage
 import io.github.thyselfapp.flow.SettingsPage
 import io.github.thyselfapp.flow.SettingsState
 import io.github.thyselfapp.lock.AppLock
-import io.github.thyselfapp.lock.Asker
 import io.github.thyselfapp.shared.resources.Res
+import io.github.thyselfapp.shared.resources.about_title
 import io.github.thyselfapp.shared.resources.back
 import io.github.thyselfapp.shared.resources.hide_about
 import io.github.thyselfapp.shared.resources.hide_title
 import io.github.thyselfapp.shared.resources.hide_with_lock
+import io.github.thyselfapp.shared.resources.link_failed
 import io.github.thyselfapp.shared.resources.lock_about
 import io.github.thyselfapp.shared.resources.lock_failed
 import io.github.thyselfapp.shared.resources.lock_no_pin
@@ -38,11 +40,13 @@ import org.jetbrains.compose.resources.stringResource
 
 /** The settings page that [state] is on. */
 @Composable
-internal fun SettingsScreen(state: SettingsState, flow: SettingsFlow, lock: AppLock, asker: Asker) {
+internal fun SettingsScreen(state: SettingsState, flow: SettingsFlow, lock: AppLock, phone: Phone) {
     val at = state.at ?: return
     key(at) {
         when (at.page) {
-            SettingsPage.SETTINGS -> Switches(state, at, flow) { lock.change(at, it, asker) }
+            SettingsPage.SETTINGS -> Switches(state, at, flow) { lock.change(at, it, phone.asker) }
+            SettingsPage.ABOUT -> AboutPage(state, at, flow, phone.version)
+            SettingsPage.LICENCES -> LicencesPage(at, flow)
         }
     }
 }
@@ -67,6 +71,12 @@ private fun Switches(state: SettingsState, at: SettingsAt, flow: SettingsFlow, o
             onChange = { flow.hide(at, it) },
             enabled = state.canHide,
         )
+        ActionButton(
+            stringResource(Res.string.about_title),
+            { flow.open(at, SettingsPage.ABOUT) },
+            Modifier.padding(top = 16.dp),
+            ActionStyle.Quiet,
+        )
     }
 }
 
@@ -85,14 +95,15 @@ private fun SettingSwitch(title: String, about: String, on: Boolean, onChange: (
 
 /** The page's message, which brings itself into view. */
 @Composable
-private fun SettingsMessageLine(state: SettingsState) {
+internal fun SettingsMessageLine(state: SettingsState) {
     val view = remember { BringIntoViewRequester() }
     val text = when (state.message) {
         null -> null
-        SettingsMessage.FAILED -> Res.string.setting_failed
-        SettingsMessage.LOCK_FAILED -> Res.string.lock_failed
-        SettingsMessage.NO_PIN -> Res.string.lock_no_pin
+        SettingsMessage.FAILED -> stringResource(Res.string.setting_failed)
+        SettingsMessage.LOCK_FAILED -> stringResource(Res.string.lock_failed)
+        SettingsMessage.NO_PIN -> stringResource(Res.string.lock_no_pin)
+        SettingsMessage.LINK_FAILED -> stringResource(Res.string.link_failed, state.link.orEmpty())
     }
-    if (text != null) MessageLine(stringResource(text), Modifier.bringIntoViewRequester(view).padding(top = 16.dp))
-    LaunchedEffect(state.message) { if (state.message != null) view.bringIntoView() }
+    if (text != null) MessageLine(text, Modifier.bringIntoViewRequester(view).padding(top = 16.dp))
+    LaunchedEffect(state.message, state.linksFailed) { if (state.message != null) view.bringIntoView() }
 }

@@ -181,6 +181,25 @@ class ScreenStringsTest {
         "lock_failed" to
             "Android couldn't ask for your PIN or fingerprint, so Thyself can't ask before " +
             "opening.",
+        "about_title" to "About Thyself",
+        "about_version" to "Version %1\$s",
+        "about_private" to
+            "Thyself keeps what you write on this phone. It can't use the internet, has no " +
+            "account and collects nothing. It hands your words to other apps only when you share " +
+            "them, copy them, save a backup or use the menu on selected text.",
+        "about_keyboard" to
+            "Your keyboard sees what you type. Thyself asks it not to learn from that, but what " +
+            "it does is up to the keyboard.",
+        "about_article" to "Open the article",
+        "about_archived" to "Open an archived copy",
+        "about_not_endorsed" to "Thyself isn't made or endorsed by The School of Life.",
+        "about_licence" to
+            "Thyself is free software under the GNU General Public License, version 3 or later. " +
+            "It comes with no warranty.",
+        "about_source" to "Open the source code",
+        "link_failed" to "No app on this phone opened the link. The address is %1\$s",
+        "licences_title" to "Licences",
+        "licences_about" to "Thyself is built with these.",
     )
 
     @Test
