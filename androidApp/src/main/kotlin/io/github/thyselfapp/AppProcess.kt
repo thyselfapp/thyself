@@ -13,10 +13,14 @@ import io.github.thyselfapp.flow.HistoryFlow
 import io.github.thyselfapp.flow.SessionFlow
 import io.github.thyselfapp.screens.loadExportText
 import io.github.thyselfapp.screens.loadPracticeTexts
+import io.github.thyselfapp.settings.Settings
 import io.github.thyselfapp.storage.androidSessionStore
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.datetime.TimeZoneContext
@@ -26,11 +30,17 @@ import java.io.File
 import kotlin.time.Clock
 
 /**
- * What lives as long as the process: one store, the three flows, the files they use and the scope they work in. Made
- * the first time it's asked for. Turning the phone or closing the activity loses nothing and cancels nothing.
+ * What lives as long as the process: one store, the three flows, the settings, the files they use and the scope they
+ * work in. Made the first time it's asked for. Turning the phone or closing the activity loses nothing and cancels
+ * nothing.
  */
 object AppProcess {
-    private class Made(val flows: Flows, val files: ExportFiles, val backupFiles: AndroidBackupFiles)
+    private class Made(
+        val flows: Flows,
+        val settings: StateFlow<Settings>,
+        val files: ExportFiles,
+        val backupFiles: AndroidBackupFiles,
+    )
 
     private var made: Made? = null
 
@@ -38,6 +48,9 @@ object AppProcess {
     private fun made(context: Context) = made ?: make(context.applicationContext).also { made = it }
 
     fun flows(context: Context): Flows = made(context).flows
+
+    /** Read once, before the first page is drawn. */
+    fun settings(context: Context): StateFlow<Settings> = made(context).settings
 
     /** For each new activity: what Android's file pickers answer goes to the backup's flow. */
     fun pickers(activity: ComponentActivity): BackupFiles =
@@ -82,6 +95,11 @@ object AppProcess {
             today = { Clock.System.todayIn(zone()) },
             scope = scope,
         )
-        return Made(Flows(flow, history, backup), files, AndroidBackupFiles(app, Dispatchers.IO, Dispatchers.Main))
+        return Made(
+            Flows(flow, history, backup),
+            MutableStateFlow(AndroidSettingsStore(app, Dispatchers.IO).read()).asStateFlow(),
+            files,
+            AndroidBackupFiles(app, Dispatchers.IO, Dispatchers.Main),
+        )
     }
 }
