@@ -6,6 +6,8 @@ import io.github.thyselfapp.session.Prompt
 import io.github.thyselfapp.session.Question
 import io.github.thyselfapp.shared.resources.Res
 import io.github.thyselfapp.shared.resources.allStringResources
+import io.github.thyselfapp.shared.resources.lock_ask
+import io.github.thyselfapp.shared.resources.lock_ask_change
 import org.jetbrains.compose.resources.getString
 
 /**
@@ -45,3 +47,9 @@ internal suspend fun exportTextFrom(text: suspend (key: String) -> String): Expo
         credit = text("credit"),
     )
 }
+
+/** What Android's prompt for the PIN or fingerprint says that it's for. */
+data class LockTexts(val unlock: String, val change: String)
+
+/** Read once, because the prompt can be asked for before anything is drawn. */
+suspend fun loadLockTexts() = LockTexts(getString(Res.string.lock_ask), getString(Res.string.lock_ask_change))

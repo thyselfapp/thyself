@@ -1,11 +1,14 @@
 package io.github.thyselfapp.flow
 
+import io.github.thyselfapp.lock.Answer
 import io.github.thyselfapp.settings.Settings
 import io.github.thyselfapp.settings.SettingsStore
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 /**
  * The settings and their pages. It reads [store] once, as it's made. A change counts once it's written, and until then
@@ -17,6 +20,8 @@ class SettingsFlow(
     private val scope: CoroutineScope,
 ) {
     private val core = MutableStateFlow(SettingsState(store.read()))
+
+    private val writes = Mutex()
 
     val state: StateFlow<SettingsState> = core
 
@@ -44,28 +49,84 @@ class SettingsFlow(
 
     /** Goes back a page. A change that's being written still counts. */
     fun back(at: SettingsAt) {
-        tap(at) { it.on(null).copy(message = null) }
+        tap(at) { it.failing(null).on(null) }
     }
 
     /** Hide from screenshots, turned [on] or off. */
-    fun hide(at: SettingsAt, on: Boolean) = change(at) { s -> if (s.canHide) s.settings.copy(hide = on) else null }
-
-    // [wanted] is what the switch asks for, so that a second tap before it's drawn again asks for the same.
-    private fun change(at: SettingsAt, wanted: (SettingsState) -> Settings?) {
-        var new: Settings? = null
+    fun hide(at: SettingsAt, on: Boolean) {
+        // [on] is what the switch asks for, so that a second tap before it's drawn again asks for the same.
         tap(at) { s ->
-            new = wanted(s)?.takeIf { it != s.settings && !s.writing }
-            if (new == null) null else s.copy(writing = true, message = null)
+            if (s.writing || !s.canHide || s.settings.hide == on) null else s.failing(null).copy(writes = 1)
         } ?: return
-        val settings = new ?: return
-        scope.launch {
-            val written = store.write(settings)
-            update { s ->
-                if (written) {
-                    s.copy(settings = settings, writing = false)
+        write { it.copy(hide = on) }
+    }
+
+    /** Whether the phone has something to ask for, which can change while the app is away. */
+    internal fun phoneCanAsk(can: Boolean) {
+        update { it.copy(canAsk = can) }
+    }
+
+    /**
+     * The lock's switch, turned [on] or off. True if Android is to be asked first, and then the change waits for
+     * [lockAnswered]. A new tap replaces one that waits.
+     */
+    internal fun wantLock(at: SettingsAt, on: Boolean, canAsk: Boolean): Boolean {
+        val s = tap(at) { s ->
+            when {
+                s.writing || s.settings.lock == on -> null
+                canAsk -> s.failing(null).copy(canAsk = true, wantedLock = on)
+                else -> s.failing(null).copy(canAsk = false, wantedLock = null, writes = if (on) 0 else 1)
+            }
+        } ?: return false
+        // With nothing to ask with it can be turned off, but not on.
+        if (s.writing) write { it.copy(lock = false) }
+        return s.wantedLock != null
+    }
+
+    /** Makes the change that waits, or drops it. With nothing to ask with, it can only be turned off. */
+    internal fun lockAnswered(answer: Answer) {
+        var wanted: Boolean? = null
+        update { s ->
+            wanted = s.wantedLock
+            val on = s.wantedLock ?: return@update null
+            val waited = s.copy(wantedLock = null)
+            when (answer) {
+                Answer.YES -> waited.copy(writes = s.writes + 1)
+
+                Answer.NO -> waited
+
+                Answer.CANNOT -> if (on) {
+                    waited.failing(SettingsMessage.LOCK_FAILED)
                 } else {
-                    // If the page has been left, it's there on the next visit: the user may count on the change.
-                    s.copy(writing = false, message = SettingsMessage.FAILED)
+                    waited.copy(
+                        writes =
+                        s.writes + 1,
+                    )
+                }
+            }
+        } ?: return
+        val on = wanted ?: return
+        if (answer == Answer.YES || (answer == Answer.CANNOT && !on)) write { it.copy(lock = on) }
+    }
+
+    /** Whatever Android says after this isn't about the switch. */
+    internal fun dropLockChange() {
+        update { it.copy(wantedLock = null) }
+    }
+
+    // One at a time, each from what the one before left: an answer for the lock can come while the other is written.
+    private fun write(change: (Settings) -> Settings) {
+        scope.launch {
+            writes.withLock {
+                val new = change(core.value.settings)
+                val written = store.write(new)
+                update { s ->
+                    if (written) {
+                        s.copy(settings = new, writes = s.writes - 1)
+                    } else {
+                        // If the page has been left, it's there on the next visit: the user may count on the change.
+                        s.failing(SettingsMessage.FAILED).copy(writes = s.writes - 1)
+                    }
                 }
             }
         }

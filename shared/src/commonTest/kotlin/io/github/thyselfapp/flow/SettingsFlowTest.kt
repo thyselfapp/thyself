@@ -13,7 +13,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /** Remembers what it's given, can be made to fail, and can be held in the middle of a write. */
-private class FakeSettings(var kept: Settings = Settings()) : SettingsStore {
+internal class FakeSettings(var kept: Settings = Settings()) : SettingsStore {
     var fails = false
     var gate: CompletableDeferred<Unit>? = null
     val writes = mutableListOf<Settings>()

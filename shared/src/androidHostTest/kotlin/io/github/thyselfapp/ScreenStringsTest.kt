@@ -167,6 +167,20 @@ class ScreenStringsTest {
             "Your keyboard can still show in a recording.",
         "hide_with_lock" to "Always on while Thyself asks before opening.",
         "setting_failed" to "That couldn't be saved, so nothing has changed.",
+        "lock_title" to "Ask before opening",
+        "lock_about" to
+            "Asks for your fingerprint, face, PIN, pattern or password when Thyself starts, and " +
+            "when you come back after a minute or more.",
+        "lock_no_pin" to
+            "Your phone has no PIN, pattern or password, so there's nothing to ask for. You can " +
+            "set one in Android's settings.",
+        "lock_locked" to "Thyself is locked.",
+        "lock_unlock" to "Unlock",
+        "lock_ask" to "Unlock Thyself",
+        "lock_ask_change" to "Confirm it's you",
+        "lock_failed" to
+            "Android couldn't ask for your PIN or fingerprint, so Thyself can't ask before " +
+            "opening.",
     )
 
     @Test

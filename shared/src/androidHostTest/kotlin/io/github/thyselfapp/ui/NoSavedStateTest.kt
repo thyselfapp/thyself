@@ -55,6 +55,9 @@ class NoSavedStateTest {
             ).associateWith { setOf("AndroidBackupFiles.kt") } +
             listOf("SharedPreferences", "getSharedPreferences").associateWith { setOf("AndroidSettingsStore.kt") } +
             listOf("FLAG_SECURE", "clearFlags").associateWith { setOf("MainActivity.kt") } +
+            listOf("androidx.biometric", "KeyguardManager").associateWith { setOf("AndroidLock.kt") } +
+            // Deprecated.
+            ("createConfirmDeviceCredentialIntent" to emptySet()) +
             ("javax.crypto" to setOf("AndroidBackupCipher.kt")) +
             ("me.gosimple" to setOf("AndroidPassphraseCheck.kt"))
 

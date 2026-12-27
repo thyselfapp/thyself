@@ -16,9 +16,11 @@ import io.github.thyselfapp.flow.HistoryState
 import io.github.thyselfapp.flow.Screen
 import io.github.thyselfapp.flow.SettingsState
 import io.github.thyselfapp.flow.layout
+import io.github.thyselfapp.lock.Asker
 import io.github.thyselfapp.screens.AskLayer
 import io.github.thyselfapp.screens.BackupScreen
 import io.github.thyselfapp.screens.HistoryScreen
+import io.github.thyselfapp.screens.LockedScreen
 import io.github.thyselfapp.screens.SettingsScreen
 import io.github.thyselfapp.screens.StartScreen
 import io.github.thyselfapp.screens.StepScreen
@@ -34,10 +36,11 @@ typealias BackHandler = @Composable (enabled: Boolean, onBack: () -> Unit) -> Un
 
 /**
  * The screens, drawing what [flows] say and calling them. It holds nothing the user wrote itself. [sink] belongs to the
- * activity, and goes along with a tap that sends something, as [files] does with one that needs a file.
+ * activity, and goes along with a tap that sends something, as [files] does with one that needs a file and [asker]
+ * with one that needs the PIN or fingerprint. While the app is locked, none of the screens are there at all.
  */
 @Composable
-fun App(flows: Flows, sink: ExportSink, files: BackupFiles, backHandler: BackHandler) {
+fun App(flows: Flows, asker: Asker, sink: ExportSink, files: BackupFiles, backHandler: BackHandler) {
     val flow = flows.session
     val history = flows.history
     val newest = flow.state.latest()
@@ -48,12 +51,14 @@ fun App(flows: Flows, sink: ExportSink, files: BackupFiles, backHandler: BackHan
     val backup = newestBackup()
     val newestSettings = flows.settings.state.latest()
     val settings = newestSettings()
+    val locked = flows.lock.locked.latest()()
     LaunchedEffect(flow) { flow.load() }
     val writing = state.writing?.takeIf { state.screen == Screen.WRITING }
     // A question is answered no by Back wherever it's asked. Otherwise Back is the app's own on a step and on
     // the pages of the history, the backup and the settings.
-    val open = past.page != null || backup.page != null || settings.page != null
-    backHandler(writing != null || state.ask != null || open) {
+    // On the locked page it leaves the app.
+    val open = listOf(writing, state.ask, past.page, backup.page, settings.page).any { it != null }
+    backHandler(open && !locked) {
         val now = newest()
         val w = now.writing
         val ask = now.ask
@@ -72,14 +77,18 @@ fun App(flows: Flows, sink: ExportSink, files: BackupFiles, backHandler: BackHan
     }
     ThyselfTheme {
         Box {
-            AskLayer(state.ask, flow) {
-                if (writing != null) {
-                    StepScreen(state, writing, flow, newest)
-                } else {
-                    Pages(flows, state, past, backup, settings, sink, files)
+            if (locked) {
+                LockedScreen { flows.lock.unlock(asker) }
+            } else {
+                AskLayer(state.ask, flow) {
+                    if (writing != null) {
+                        StepScreen(state, writing, flow, newest)
+                    } else {
+                        Pages(flows, state, past, backup, settings, asker, sink, files)
+                    }
                 }
             }
-            TapShield(listOf(state.layout, past.layout, backup.layout, settings.layout))
+            TapShield(listOf(locked, state.layout, past.layout, backup.layout, settings.layout))
         }
     }
 }
@@ -93,13 +102,14 @@ private fun Pages(
     past: HistoryState,
     backup: BackupState,
     settings: SettingsState,
+    asker: Asker,
     sink: ExportSink,
     files: BackupFiles,
 ) {
     when {
         past.page != null -> HistoryScreen(past, flows.history, sink, state.writing?.session)
         backup.page != null -> BackupScreen(backup, flows.backup, files, state.hasUnfinished || !past.hasNone)
-        settings.page != null -> SettingsScreen(settings, flows.settings)
+        settings.page != null -> SettingsScreen(settings, flows.settings, flows.lock, asker)
         state.screen == Screen.START -> StartScreen(state, flows, past.hasSessions)
     }
 }

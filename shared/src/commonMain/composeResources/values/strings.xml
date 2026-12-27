@@ -125,4 +125,12 @@
     <string name="hide_about">Keeps Thyself out of screenshots, screen recordings and the list of recent apps. Your keyboard can still show in a recording.</string>
     <string name="hide_with_lock">Always on while Thyself asks before opening.</string>
     <string name="setting_failed">That couldn't be saved, so nothing has changed.</string>
+    <string name="lock_title">Ask before opening</string>
+    <string name="lock_about">Asks for your fingerprint, face, PIN, pattern or password when Thyself starts, and when you come back after a minute or more.</string>
+    <string name="lock_no_pin">Your phone has no PIN, pattern or password, so there's nothing to ask for. You can set one in Android's settings.</string>
+    <string name="lock_locked">Thyself is locked.</string>
+    <string name="lock_unlock">Unlock</string>
+    <string name="lock_ask">Unlock Thyself</string>
+    <string name="lock_ask_change">Confirm it's you</string>
+    <string name="lock_failed">Android couldn't ask for your PIN or fingerprint, so Thyself can't ask before opening.</string>
 </resources>

@@ -14,6 +14,9 @@ import io.github.thyselfapp.flow.BackupFlow
 import io.github.thyselfapp.flow.PickedFile
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.withContext
@@ -21,10 +24,11 @@ import kotlinx.coroutines.withContext
 /**
  * Android's file pickers, and the one file picked. This is the only file that touches either. It lives as long as the
  * process, and opens a picker from whichever activity is in front: encrypting takes seconds, and the phone can be
- * turned meanwhile. If the user has left the app, the picker waits until they're back.
+ * turned meanwhile. If the user has left the app, the picker waits until they're back and the app isn't [locked].
  */
 class AndroidBackupFiles(
     private val app: Context,
+    private val locked: StateFlow<Boolean>,
     private val io: CoroutineDispatcher,
     private val main: CoroutineDispatcher,
 ) : BackupFiles {
@@ -61,9 +65,10 @@ class AndroidBackupFiles(
     // Anything thrown, as without any app that has a picker, means that it didn't open.
     private suspend fun open(launch: (Pickers) -> Unit): Boolean = withContext(main) {
         while (true) {
-            val pickers = inFront.first { it.isNotEmpty() }.last()
-            // It can have been left between the two lines.
-            if (pickers in inFront.value) {
+            val pickers = inFront.combine(locked) { front, locked -> front.lastOrNull().takeIf { !locked } }
+                .filterNotNull().first()
+            // It can have been left, or have locked, between the two lines.
+            if (pickers in inFront.value && !locked.value) {
                 launch(pickers)
                 break
             }
