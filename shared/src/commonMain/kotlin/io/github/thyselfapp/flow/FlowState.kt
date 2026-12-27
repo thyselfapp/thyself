@@ -139,8 +139,14 @@ data class FlowState(
     val canStart get() = screen == Screen.START && writing == null && unreadableDraft == null && !readFailed &&
         file == null && underway == null
 
+    /** The database can be used, and it's known whether there's an unfinished session. */
+    val canBackUp get() = screen == Screen.START && underway == null && !readFailed && file == null
+
     /** An empty session has nothing to lose, so nothing is said about saving it. */
     private val hasSomething get() = writing?.session?.isEmpty() == false
+
+    /** There's an unfinished session to back up, readable or not. */
+    val hasUnfinished get() = hasSomething || unreadableDraft != null
 
     /** The unfinished session can be shared: it has something in it, and nothing is being done with it. */
     val canShare get() = hasSomething && underway == null
@@ -188,11 +194,13 @@ data class Layout(
     val at: At?,
     val fragments: Int,
     val chosen: List<String>,
+    val canBackUp: Boolean,
 )
 
 /** When this changes, something else can be under the finger. Typing doesn't change it. */
 val FlowState.layout: Layout
     get() {
         val fragments = writing?.session?.notes.orEmpty().flatMap { it.fragments }
-        return Layout(screen, message, ask, writing?.at, fragments.size, fragments.filter { it.chosen }.map { it.id })
+        val chosen = fragments.filter { it.chosen }.map { it.id }
+        return Layout(screen, message, ask, writing?.at, fragments.size, chosen, canBackUp)
     }
