@@ -37,7 +37,7 @@ import io.github.thyselfapp.ui.Thyself
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 
-/** The backup page that [state] is on. [hasSomething] is whether there's a session to save. */
+/** The backup page that [state] is on. [hasSomething] is whether there can be a session to save. */
 @Composable
 internal fun BackupScreen(state: BackupState, flow: BackupFlow, files: BackupFiles, hasSomething: Boolean) {
     val at = state.at ?: return

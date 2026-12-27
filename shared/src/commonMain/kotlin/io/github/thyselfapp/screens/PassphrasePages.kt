@@ -89,7 +89,7 @@ internal fun SavingPage(state: BackupState, at: BackupAt, flow: BackupFlow, file
                 ImeAction.Next,
             )
             PassphraseField(typed.second, stringResource(Res.string.passphrase_again), shown, field, enabled)
-            ShowButton(shown) { shown = !shown }
+            ShowButton(shown, typeable = { typed.first.focused || typed.second.focused }) { shown = !shown }
             state.problem?.let { problem ->
                 Problem(problem) { flow.checkAgain(at, typed.first.text, typed.second.text) }
             }
@@ -143,22 +143,25 @@ internal fun OpeningPage(state: BackupState, at: BackupAt, flow: BackupFlow) {
             ImeAction.Go,
             open,
         )
-        ShowButton(shown) { shown = !shown }
+        ShowButton(shown, typeable = { typed.focused }) { shown = !shown }
         BackupMessageLine(state)
         ActionButton(stringResource(Res.string.restore_open), open, Modifier.padding(top = 24.dp), enabled = enabled)
         Working(state)
     }
 }
 
-/** A field that's focused opens the keyboard again when it's shown or hidden, so one that was closed lets go first. */
+/**
+ * A field that's focused, which [typeable] says, opens the keyboard again when it's shown or hidden. So if that was
+ * closed, the field lets go first.
+ */
 @Composable
-private fun ShowButton(shown: Boolean, onClick: () -> Unit) {
+private fun ShowButton(shown: Boolean, typeable: () -> Boolean, onClick: () -> Unit) {
     val words = if (shown) Res.string.passphrase_hide else Res.string.passphrase_show
     val focus = LocalFocusManager.current
     val density = LocalDensity.current
     val keyboard = WindowInsets.ime
     val click = {
-        if (keyboard.getBottom(density) == 0) focus.clearFocus()
+        if (typeable() && keyboard.getBottom(density) == 0) focus.clearFocus()
         onClick()
     }
     ActionButton(stringResource(words), click, Modifier.padding(top = 4.dp), ActionStyle.Quiet)

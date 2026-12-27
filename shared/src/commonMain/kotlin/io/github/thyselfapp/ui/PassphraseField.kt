@@ -16,6 +16,7 @@ import androidx.compose.foundation.text.contextmenu.modifier.filterTextContextMe
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.TextObfuscationMode
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -31,6 +32,9 @@ private val FieldShape = RoundedCornerShape(12.dp)
 @Stable
 class PassphraseText {
     internal val state = TextFieldState()
+
+    /** Whether its field has the focus. */
+    internal var focused = false
 
     val text get() = state.text.toString()
 
@@ -56,6 +60,7 @@ fun PassphraseField(
     val type = Thyself.type
     val interaction = remember { MutableInteractionSource() }
     val focused by interaction.collectIsFocusedAsState()
+    SideEffect { value.focused = focused }
     val edge = when {
         focused -> colors.accent
         enabled -> colors.edge

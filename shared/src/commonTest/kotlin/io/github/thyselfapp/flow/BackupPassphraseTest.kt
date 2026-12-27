@@ -160,6 +160,17 @@ class BackupPassphraseTest {
     }
 
     @Test
+    fun turningThePhoneTakesAwayATryAgainThatWouldHaveNoPassphrase() = backupTest { b ->
+        b.showSaving(stored("a"))
+        b.type()
+        b.storage.fail("allFinished", Kind.OTHER)
+        b.save()
+        assertEquals(BackupMessage.CANNOT_OPEN, b.state.message)
+        b.flow.fieldsGone(b.at)
+        assertNull(b.state.message)
+    }
+
+    @Test
     fun neitherThePassphraseNorTheWordsAreInTheState() = backupTest { b ->
         val file = FakeFile()
         val seen = mutableListOf<String>()

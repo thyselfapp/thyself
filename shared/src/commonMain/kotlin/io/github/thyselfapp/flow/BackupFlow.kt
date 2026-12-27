@@ -171,9 +171,15 @@ class BackupFlow internal constructor(
         tap(at) { s -> if (s.page == SAVING && s.idle) s.copy(differs = differ(first, second)) else null }
     }
 
-    /** The fields are new, as after the phone was turned, and have nothing in them. A question about them closes. */
+    /**
+     * The fields are new, as after the phone was turned, and have nothing in them. A question about them closes, and
+     * so does a message whose Try again would need what was in them.
+     */
     fun fieldsGone(at: BackupAt) {
-        tap(at) { it.copy(strength = null, differs = false, leaveOut = null, typed = it.typed + 1) } ?: return
+        tap(at) {
+            val notice = it.notice.takeUnless { n -> n == BackupMessage.CANNOT_OPEN }
+            it.copy(strength = null, differs = false, leaveOut = null, notice = notice, typed = it.typed + 1)
+        } ?: return
         checking?.cancel()
     }
 

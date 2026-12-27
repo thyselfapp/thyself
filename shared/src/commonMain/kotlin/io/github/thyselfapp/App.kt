@@ -90,7 +90,7 @@ private fun Pages(
 ) {
     when {
         past.page != null -> HistoryScreen(past, flows.history, sink, state.writing?.session)
-        backup.page != null -> BackupScreen(backup, flows.backup, files, state.hasUnfinished || past.hasSessions)
+        backup.page != null -> BackupScreen(backup, flows.backup, files, state.hasUnfinished || !past.hasNone)
         state.screen == Screen.START -> StartScreen(state, flows, past.hasSessions)
     }
 }
