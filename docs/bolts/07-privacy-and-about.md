@@ -5,7 +5,7 @@ An app lock, off by default. The app hidden from screenshots and recent apps, on
 ## Decisions
 
 - **`androidx.biometric` 1.4.0 asks for the PIN or fingerprint,** as the plan named it, through `registerForAuthenticationResult`. It's Android's own library for this, and 1.4.0 is from December 2026. Android's older way without a library, `KeyguardManager.createConfirmDeviceCredentialIntent`, has been deprecated since Android 10, and the app avoids deprecated calls. The library still uses it by itself on Android 8 to 10, where there's no full replacement.
-- **It costs the app its first two permissions,** `USE_BIOMETRIC` and `USE_FINGERPRINT`. Android gives both without asking the user, and neither lets the app see a fingerprint. `USE_FINGERPRINT` is itself deprecated and only Android 8 needs it, so the manifest limits it to that with `android:maxSdkVersion="27"`. There's still no `INTERNET`.
+- **It costs the app its first two permissions,** `USE_BIOMETRIC` and `USE_FINGERPRINT`. Android gives both without asking the user, and neither lets the app see a fingerprint. `USE_FINGERPRINT` is itself deprecated and only Android 8 needs it, so the manifest limits it to that with `android:maxSdkVersion="27"`. Android 9 and 10 take `USE_BIOMETRIC` in its place (`canUseFingerprint` in 9's `FingerprintService`, `checkUseBiometricPermission` in 10's). There's still no `INTERNET`.
 - **Android's own prompt without the library** (`android.hardware.biometrics.BiometricPrompt`) would need only `USE_BIOMETRIC`, but can ask for a PIN without deprecated calls only from Android 11. Phones with Android 8 to 10 would have no lock.
 - **The lock is a door, not encryption.** It keeps out someone holding the unlocked phone. It does nothing against someone who can read the phone's storage, and the settings page doesn't suggest that it does.
 - **It locks after one minute away.** Shorter would ask again after most trips to another app, such as a password manager for a backup's passphrase. Longer would leave the app open on a phone that's been handed over. Closing the app from recent apps doesn't lock it sooner: Android often keeps it running, and then it opens again without asking for the rest of the minute.
@@ -37,13 +37,13 @@ It asks for a Class 2 biometric with the PIN, pattern or password as the fallbac
 2. **While it's locked,** the pages aren't drawn at all, not covered: nothing of them is there for a screen reader or a screenshot. There's the app's name, `lock_locked` and **Unlock**. Back leaves the app.
 3. **It asks by itself** once each time it locks, when the app's activity is resumed and no answer has come first. After that, only **Unlock** asks, so leaving the prompt doesn't bring it straight back.
 4. **A yes always unlocks,** whatever it was asked for and however long it took, because Android gives it only when someone has just confirmed that it's them. It also starts the minute again. On Android 8 to 10 the PIN is a screen of its own, and its answer can come just before the app is in front again.
-5. **Any other answer leaves the lock as it is.** Leaving the app or switching the screen off closes the prompt, and that's such an answer. A finger that isn't recognised is no answer yet: the prompt stays.
+5. **Any other answer leaves the lock as it is,** except the three in 7. Leaving the app or switching the screen off closes the prompt, and that's such an answer. The separate PIN screen on Android 8 to 10 may give none, and then 6 holds. A finger that isn't recognised is no answer yet: the prompt stays.
 6. **A tap on Unlock always asks,** whatever became of an ask before it. So a lost answer never leaves the button dead.
 7. **If there's nothing to ask with,** it opens without asking. That's when the phone has no PIN, pattern or password (`isDeviceSecure` is false), when starting the prompt throws, or when the answer is `ERROR_NO_BIOMETRICS`, `ERROR_NO_DEVICE_CREDENTIAL` or `ERROR_HW_NOT_PRESENT`. The setting stays on, so it asks again once it can.
 
-**Turning it on or off asks first.** On, so that it's never on without having worked once. Off, so that nobody else does it. If there's nothing to ask with, it can't be turned on, and a tap turns it off without asking. The change waits in `SettingsFlow` for its answer: a yes makes it, any other answer drops it, and a new tap replaces it. If the process was closed meanwhile it's dropped, and if the app has locked meanwhile too, so an answer for **Unlock** never changes the switch.
+**Turning it on or off asks first.** On, so that it's never on without having worked once. Off, so that nobody else does it. If there's nothing to ask with, it can't be turned on, and a tap turns it off without asking. The change waits in `SettingsFlow` for its answer: a yes makes it, any other answer drops it, and a new tap replaces it. One of the three errors in 7, or a start that throws, turns it off without asking, or leaves it off with `lock_failed`. If the process was closed meanwhile it's dropped, and if the app has locked meanwhile too, so an answer for **Unlock** never changes the switch.
 
-**A known limit on Android 8 to 10:** if Android closes the activity behind its separate PIN screen, for want of memory, the library drops the answer. **Unlock** then has to be tapped again.
+**Two known limits.** On Android 8 to 10, if Android closes the activity behind its separate PIN screen, for want of memory, the library drops the answer, and **Unlock** has to be tapped again. And `ERROR_HW_UNAVAILABLE` doesn't open the app, because it's meant for a sensor that's busy for a moment, and opening then could be a way round the lock. **Unlock** tries again. A phone that gave it every time would keep the user out, but the PIN is offered too, so that would take a fault in Android itself.
 
 **What goes on behind the lock:** saving, encrypting, and reading a file picked before it locked. Its page is there after unlocking. What was typed in a session is in the flow already, so nothing is lost. A passphrase typed for a backup is gone, as when its page is left, and so is the place in a list.
 
@@ -88,7 +88,7 @@ Only the first that holds is shown.
 | What's true | Shown | Where |
 |---|---|---|
 | The setting couldn't be written | `setting_failed` | Settings |
-| The prompt couldn't be started for the switch, although there's a PIN, pattern or password | `lock_failed`, after a tap that would have turned it on. A tap that turns it off does that, with no message | Settings |
+| The prompt couldn't be started for the switch, or gave one of the three errors, although there's a PIN, pattern or password | `lock_failed`, after a tap that would have turned it on. A tap that turns it off does that, with no message | Settings |
 | The phone has no PIN, pattern or password | `lock_no_pin`. The switch can't be turned on. If it's on, a tap turns it off without asking | Settings |
 | No app opened the link | `link_failed` | About |
 
@@ -153,7 +153,7 @@ Page titles are headings. Each switch is one thing for a screen reader, with its
 
 On the JVM:
 
-- **`AppLock`:** never locked with the setting off, also after a cancelled ask of more than a minute; locked at the start with it on; 59 seconds away and 60; the phone turned, also behind the prompt; two windows, one left and both left; asks once by itself; an ask without an answer, and **Unlock** after it; each answer in time, after the app has locked again, and to a new `AppLock`; a yes just before the app is in front again; a change that waits when the app locks, then **Unlock**; no PIN on the phone, each of the three errors, another error, and a start that throws; turning it on and off with each of these.
+- **`AppLock`:** never locked with the setting off, also after a cancelled ask of more than a minute; locked at the start with it on; 59 seconds away and 60; the phone turned, also behind the prompt; two windows, one left and both left; asks once by itself; an ask without an answer, and **Unlock** after it; each answer in time, after the app has locked again, and to a new `AppLock`; a yes just before the app is in front again; a change that waits when the app locks, then **Unlock**; no PIN on the phone, each of the three errors, `ERROR_HW_UNAVAILABLE`, and a start that throws; turning it on and off with each of these.
 - **`SettingsFlow`:** each page and Back; every row of the messages table; late and double taps; a write that fails.
 - **Hidden:** the four combinations of the two settings.
 - **The pages:** the texts in `strings.xml` as in this spec, the three addresses, and the words of the three licence texts, by checksum.
