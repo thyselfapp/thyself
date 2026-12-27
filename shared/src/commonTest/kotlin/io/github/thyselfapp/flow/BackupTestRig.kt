@@ -42,8 +42,10 @@ internal object FakeCipher : BackupCipher {
 /** [FakeCipher], until it's [broken]. */
 internal class BreakingCipher : BackupCipher by FakeCipher {
     var broken = false
+    var keys = 0
 
     override fun key(password: CharArray, salt: ByteArray, iterations: Int): ByteArray {
+        keys++
         if (broken) throw NotImplementedError(INVENTED)
         return FakeCipher.key(password, salt, iterations)
     }
