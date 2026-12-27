@@ -54,6 +54,21 @@ internal fun buttonLook(filled: Boolean, enabled: Boolean): ButtonLook = when {
     else -> ButtonLook(Shade.DisabledInk, null, null, Shade.Ink)
 }
 
+/**
+ * What a switch is drawn with, on the page. [fill] is null when it's off, so that isn't told by colour alone. The
+ * [knob] is drawn on the fill, or else on the page.
+ */
+internal class SwitchLook(val fill: Shade?, val outline: Shade, val knob: Shade, val word: Shade, val ring: Shade)
+
+internal fun switchLook(on: Boolean, enabled: Boolean): SwitchLook = when {
+    // No fill when disabled, as with a chip: the knob's place and the word stay.
+    !enabled -> SwitchLook(null, Shade.DisabledEdge, Shade.DisabledEdge, Shade.DisabledInk, Shade.Ink)
+
+    on -> SwitchLook(Shade.Accent, Shade.Accent, Shade.OnAccent, Shade.Ink, Shade.Ink)
+
+    else -> SwitchLook(null, Shade.Edge, Shade.Edge, Shade.Ink, Shade.Ink)
+}
+
 /** What one part of the bar is drawn with: a fill, or only an outline, so it isn't told by colour alone. */
 internal class SegmentLook(val fill: Shade?, val outline: Shade?)
 

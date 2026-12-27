@@ -26,6 +26,7 @@ import io.github.thyselfapp.shared.resources.history_title
 import io.github.thyselfapp.shared.resources.how_it_works_1
 import io.github.thyselfapp.shared.resources.how_it_works_2
 import io.github.thyselfapp.shared.resources.how_it_works_3
+import io.github.thyselfapp.shared.resources.settings_title
 import io.github.thyselfapp.shared.resources.start_full
 import io.github.thyselfapp.shared.resources.start_full_time
 import io.github.thyselfapp.shared.resources.start_short
@@ -40,7 +41,7 @@ import org.jetbrains.compose.resources.stringResource
 /**
  * The start screen. Nothing is offered until it's known whether a session is held. With one held, only to continue
  * it, to delete it or to share it; otherwise a full and a short session. Once there's a finished one, a way to those.
- * Last the way to a backup.
+ * Last the ways to a backup and to the settings, which are there without a database too.
  */
 @Composable
 internal fun StartScreen(state: FlowState, flows: Flows, hasSessions: Boolean) {
@@ -96,6 +97,9 @@ internal fun StartScreen(state: FlowState, flows: Flows, hasSessions: Boolean) {
         // With no sessions too, because that's when someone restores.
         if (state.canBackUp) {
             ActionButton(stringResource(Res.string.backup_title), flows.backup::show, style = ActionStyle.Quiet)
+        }
+        if (state.canSet) {
+            ActionButton(stringResource(Res.string.settings_title), flows.settings::show, style = ActionStyle.Quiet)
         }
         if (held == null && state.canStart) HowItWorks()
     }

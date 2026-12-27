@@ -108,6 +108,22 @@ class ColorPairsTest {
     }
 
     @Test
+    fun everyColourASwitchIsDrawnInIsInAPair() {
+        for (enabled in listOf(true, false)) {
+            for (on in listOf(true, false)) {
+                val look = switchLook(on, enabled)
+                val what = "switch enabled=$enabled on=$on"
+                assertCovered("$what outline", look.outline, Shade.Background, Need.Edge)
+                assertCovered("$what knob", look.knob, look.fill ?: Shade.Background, Need.Edge)
+                assertCovered("$what word", look.word, Shade.Background, Need.Text)
+                assertCovered("$what ring", look.ring, Shade.Background, Need.Edge)
+            }
+        }
+        assertTrue(switchLook(on = true, enabled = true).fill != null)
+        assertNull(switchLook(on = false, enabled = true).fill)
+    }
+
+    @Test
     fun theBarsPartsDifferByMoreThanColour() {
         val done = segmentLook(filled = true)
         val todo = segmentLook(filled = false)
