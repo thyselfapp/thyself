@@ -30,6 +30,7 @@ android {
 dependencies {
     implementation(projects.shared)
     implementation(libs.androidx.activity.compose)
+    implementation(libs.androidx.biometric)
     constraints {
         implementation(libs.androidx.lifecycle.runtime) {
             because("the version Compose Multiplatform 1.12.2 pairs with; 2.9.x's lint checks break on AGP 9.5")

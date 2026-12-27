@@ -5,6 +5,7 @@ kotlin = "2.4.21"
 # 1.13.0 needs compileSdk 37.1.
 compose-multiplatform = "1.12.2"
 androidx-activity = "1.13.1"
+androidx-biometric = "1.4.0"
 androidx-lifecycle = "2.11.0"
 kotlinx-datetime = "0.9.0"
 kotlinx-coroutines = "1.11.0"
@@ -21,6 +22,7 @@ android-minSdk = "26"
 
 [libraries]
 androidx-activity-compose = { module = "androidx.activity:activity-compose", version.ref = "androidx-activity" }
+androidx-biometric = { module = "androidx.biometric:biometric", version.ref = "androidx-biometric" }
 androidx-lifecycle-runtime = { module = "androidx.lifecycle:lifecycle-runtime", version.ref = "androidx-lifecycle" }
 compose-runtime = { module = "org.jetbrains.compose.runtime:runtime", version.ref = "compose-multiplatform" }
 compose-foundation = { module = "org.jetbrains.compose.foundation:foundation", version.ref = "compose-multiplatform" }

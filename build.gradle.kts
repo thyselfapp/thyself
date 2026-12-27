@@ -82,11 +82,16 @@ abstract class CheckNonFreeDependencies : DefaultTask() {
 }
 
 // The only permissions the APK may ask for. Anything else needs a bolt spec that names it, and INTERNET is
-// never covered by one (docs/review-policy.md).
+// never covered by one (docs/review-policy.md). Each with the last Android version it may be asked for on, or "" for
+// all of them.
 val allowedPermissions =
-    setOf(
+    mapOf(
         // Declared by androidx.core for the app's own use: signature level, so no other app can hold it.
-        "io.github.thyselfapp.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION",
+        "io.github.thyselfapp.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION" to "",
+        // For the app lock, from androidx.biometric. Android gives both without asking the user. The second is
+        // deprecated, and only Android 8 needs it.
+        "android.permission.USE_BIOMETRIC" to "",
+        "android.permission.USE_FINGERPRINT" to "27",
     )
 
 // Every place Android can back up from. The data extraction rules have to exclude each one, whole, from every
@@ -104,14 +109,17 @@ val backupDomains =
         "device_sharedpref",
     )
 
-/** Fails if the merged manifest asks for a permission not in [allowed], or lets Android back the app up. */
+/**
+ * Fails if the merged manifest asks for a permission not in [allowed], or for longer than that says, or lets Android
+ * back the app up.
+ */
 abstract class CheckMergedManifest : DefaultTask() {
     @get:InputFile
     @get:PathSensitive(PathSensitivity.NONE)
     abstract val manifest: RegularFileProperty
 
     @get:Input
-    abstract val allowed: SetProperty<String>
+    abstract val allowed: MapProperty<String, String>
 
     @TaskAction
     fun check() {
@@ -126,7 +134,13 @@ abstract class CheckMergedManifest : DefaultTask() {
             val element = elements.item(i) as org.w3c.dom.Element
             if (!element.tagName.startsWith("uses-permission")) continue
             val name = element.getAttributeNS(android, "name")
-            if (name !in allowed.get()) problems += "permission not on the allowlist: $name (<${element.tagName}>)"
+            val until = allowed.get()[name]
+            if (until == null) {
+                problems += "permission not on the allowlist: $name (<${element.tagName}>)"
+                continue
+            }
+            val asked = element.getAttributeNS(android, "maxSdkVersion")
+            if (asked != until) problems += "$name must have maxSdkVersion \"$until\", but has \"$asked\""
         }
 
         val application =
