@@ -77,7 +77,7 @@ private fun RestoringPage(state: BackupState, at: BackupAt, flow: BackupFlow) {
     BackupColumn(Res.string.restore_start, at, flow) {
         state.numbers?.let { numbers ->
             val live = Modifier.semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }
-            Column(live) { for (line in numbersText(numbers)) Words(line) }
+            Column(live) { for (line in numbers.lines) Words(line.text()) }
         }
         BackupMessageLine(state) { state.message?.let { flow.tryAgain(at, it) } }
         if ((state.numbers?.fresh ?: 0) > 0) {
@@ -110,8 +110,14 @@ internal fun Words(text: String, modifier: Modifier = Modifier) {
 internal fun BackupMessageLine(state: BackupState, onTryAgain: () -> Unit = {}) {
     val view = remember { BringIntoViewRequester() }
     val again = stringResource(Res.string.try_again).takeIf { state.message?.canTryAgain == true }
-    backupMessageText(state)?.let {
-        MessageLine(it, Modifier.bringIntoViewRequester(view).padding(top = 16.dp), again, onTryAgain)
+    val lines = state.messageLines.map { it.text() }
+    if (lines.isNotEmpty()) {
+        MessageLine(
+            lines.joinToString(" "),
+            Modifier.bringIntoViewRequester(view).padding(top = 16.dp),
+            again,
+            onTryAgain,
+        )
     }
     LaunchedEffect(state.message) { if (state.message != null) view.bringIntoView() }
 }

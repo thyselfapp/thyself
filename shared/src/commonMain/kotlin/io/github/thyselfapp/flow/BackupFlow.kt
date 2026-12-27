@@ -176,10 +176,8 @@ class BackupFlow internal constructor(
      * so does a message whose Try again would need what was in them.
      */
     fun fieldsGone(at: BackupAt) {
-        tap(at) {
-            val notice = it.notice.takeUnless { n -> n == BackupMessage.CANNOT_OPEN }
-            it.copy(strength = null, differs = false, leaveOut = null, notice = notice, typed = it.typed + 1)
-        } ?: return
+        tap(at) { it.withoutTryAgain().copy(strength = null, differs = false, leaveOut = null, typed = it.typed + 1) }
+            ?: return
         checking?.cancel()
     }
 
@@ -189,7 +187,12 @@ class BackupFlow internal constructor(
         val asked = tap(at) { s ->
             if (s.page != SAVING || !s.idle) return@tap null
             val strength = if (first.isEmpty()) null else Strength.CHECKING
-            s.copy(strength = strength, differs = differ(first, second), typed = s.typed + 1)
+            (if (first.isEmpty()) s.withoutTryAgain() else s).copy(
+                strength = strength,
+                differs = differ(first, second),
+                typed =
+                s.typed + 1,
+            )
         } ?: return
         checking?.cancel()
         if (asked.strength == null) return
@@ -253,7 +256,7 @@ class BackupFlow internal constructor(
                 when (made) {
                     is Made.Whole -> s.withoutTyped().copy(underway = CHOOSING_NEW, holding = made.file)
                     is Made.SomeUnreadable -> s.ended().copy(leaveOut = made.count.takeUnless { s.turned(from) })
-                    is Made.Not -> s.ended(made.message)
+                    is Made.Not -> s.ended(made.message).let { if (s.turned(from)) it.withoutTryAgain() else it }
                     Made.Failed -> s.withoutTyped().ended(BackupMessage.FAILED)
                 }
             } ?: return@launch

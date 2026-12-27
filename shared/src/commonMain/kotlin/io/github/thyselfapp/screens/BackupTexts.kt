@@ -68,47 +68,45 @@ internal val BackupMessage.canTryAgain
     get() = this == BackupMessage.CANNOT_OPEN || this == BackupMessage.CANNOT_ADD ||
         this == BackupMessage.CANNOT_ADD_FULL
 
-@Composable
-private fun counted(count: Int, one: StringResource, many: StringResource) =
-    if (count == 1) stringResource(one) else stringResource(many, count)
+/** One of the app's texts, with the number in it if it has one. */
+internal data class Line(val words: StringResource, val count: Int? = null)
 
 @Composable
+internal fun Line.text() = if (count == null) stringResource(words) else stringResource(words, count)
+
+private fun counted(count: Int, one: StringResource, many: StringResource) =
+    if (count == 1) Line(one) else Line(many, count)
+
 private fun different(count: Int) =
     if (count == 0) null else counted(count, Res.string.restore_different_one, Res.string.restore_different_many)
 
-@Composable
-private fun draftStays(stays: Boolean) = if (stays) stringResource(Res.string.restore_draft_stays) else null
+private fun draftStays(stays: Boolean) = if (stays) Line(Res.string.restore_draft_stays) else null
 
-@Composable
-internal fun backupMessageText(state: BackupState): String? {
-    val words = state.message?.words
-    val added = state.added
-    return when {
-        words != null -> stringResource(words)
-
-        added == null -> null
-
-        else -> listOfNotNull(
+/** What the page's message is made of. */
+internal val BackupState.messageLines: List<Line>
+    get() {
+        message?.words?.let { return listOf(Line(it)) }
+        val added = added ?: return emptyList()
+        return listOfNotNull(
             counted(added.count, Res.string.restore_added_one, Res.string.restore_added_many),
             different(added.different),
             draftStays(added.draftStays),
-        ).joinToString(" ")
+        )
     }
-}
 
 /** What's in the backup, a line for each thing that holds. */
-@Composable
-internal fun numbersText(numbers: RestoreNumbers): List<String> = listOfNotNull(
-    counted(numbers.total, Res.string.restore_has_one, Res.string.restore_has_many),
-    when {
-        numbers.allHere -> stringResource(Res.string.restore_new_none)
-        numbers.fresh == 0 -> null
-        else -> counted(numbers.fresh, Res.string.restore_new_one, Res.string.restore_new_many)
-    },
-    different(numbers.different),
-    if (numbers.bad == 0) null else counted(numbers.bad, Res.string.restore_bad_one, Res.string.restore_bad_many),
-    draftStays(numbers.draftStays),
-)
+internal val RestoreNumbers.lines: List<Line>
+    get() = listOfNotNull(
+        counted(total, Res.string.restore_has_one, Res.string.restore_has_many),
+        when {
+            allHere -> Line(Res.string.restore_new_none)
+            fresh == 0 -> null
+            else -> counted(fresh, Res.string.restore_new_one, Res.string.restore_new_many)
+        },
+        different(different),
+        if (bad == 0) null else counted(bad, Res.string.restore_bad_one, Res.string.restore_bad_many),
+        draftStays(draftStays),
+    )
 
 internal val PassphraseProblem.words
     get() = when (this) {

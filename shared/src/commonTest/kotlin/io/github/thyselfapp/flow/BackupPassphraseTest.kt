@@ -168,6 +168,23 @@ class BackupPassphraseTest {
         assertEquals(BackupMessage.CANNOT_OPEN, b.state.message)
         b.flow.fieldsGone(b.at)
         assertNull(b.state.message)
+
+        // Turned before it failed.
+        b.type()
+        b.storage.hold("allFinished")
+        b.save()
+        b.flow.fieldsGone(b.at)
+        b.storage.release("allFinished")
+        b.settle()
+        assertNull(b.state.underway)
+        assertNull(b.state.message)
+
+        // And emptied by hand.
+        b.type()
+        b.save()
+        assertEquals(BackupMessage.CANNOT_OPEN, b.state.message)
+        b.flow.passphraseTyped(b.at, "", HARD)
+        assertNull(b.state.message)
     }
 
     @Test
