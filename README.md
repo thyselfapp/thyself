@@ -6,7 +6,7 @@ Three questions, each day: what am I presently anxious about, upset about, excit
 
 The practice and its questions come from The School of Life's ["Philosophical Meditation"](https://www.theschooloflife.com/thebookoflife/philosophical-meditation-2/) ([archived copy](https://web.archive.org/web/20190818152857/https://www.theschooloflife.com/thebookoflife/philosophical-meditation-2/)). The app quotes the questions and the short prompts, with one small change, and credits them. Everything else it says about the practice is written for this project. Thyself isn't made or endorsed by The School of Life.
 
-Private by design: the app has no internet permission, no account, no analytics and no cloud backup. Your sessions leave the phone only when you export them.
+Private by design: the app has no internet permission, no account, no analytics and no cloud backup. Apart from your keyboard and apps you've allowed to read your screen, other apps get your words only when you share them, copy them, save a backup or use the menu on selected text. The [privacy policy](PRIVACY.md) has the details.
 
 Free and open source. Android first, built with Kotlin Multiplatform.
 
