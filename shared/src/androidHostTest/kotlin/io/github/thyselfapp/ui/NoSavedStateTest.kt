@@ -25,7 +25,10 @@ class NoSavedStateTest {
             "Popup(" to Regex("""\b\w*Popup\s*[({]"""),
         )
 
-    /** What takes the user's words out of the app, or handles a passphrase, and the only files that may use it. */
+    /**
+     * What takes the user's words out of the app, or handles a passphrase, the settings or the hiding, and the only
+     * files that may use it.
+     */
     private val onlyIn =
         listOf(
             "ACTION_SEND",
@@ -50,6 +53,8 @@ class NoSavedStateTest {
                 "openInputStream",
                 "openFileDescriptor",
             ).associateWith { setOf("AndroidBackupFiles.kt") } +
+            listOf("SharedPreferences", "getSharedPreferences").associateWith { setOf("AndroidSettingsStore.kt") } +
+            listOf("FLAG_SECURE", "clearFlags").associateWith { setOf("MainActivity.kt") } +
             ("javax.crypto" to setOf("AndroidBackupCipher.kt")) +
             ("me.gosimple" to setOf("AndroidPassphraseCheck.kt"))
 
