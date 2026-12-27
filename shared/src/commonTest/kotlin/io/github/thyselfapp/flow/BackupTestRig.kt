@@ -75,7 +75,11 @@ internal class FakeBackupStorage(private val drafts: FakeFlowStorage) :
     val unreadable = mutableSetOf<String>()
     private val hasUnfinished get() = drafts.unreadable != null || drafts.disk?.let { it.finishedAt == null } == true
 
-    override suspend fun allFinished() = op("allFinished") { Export(sessions.values.toList(), unreadable.toList()) }
+    // What was there when it was asked, also if the answer is held.
+    override suspend fun allFinished(): Export {
+        val then = Export(sessions.values.toList(), unreadable.toList())
+        return op("allFinished") { then }
+    }
 
     private fun presence(session: Session) = when {
         session.id in unreadable || session.id == drafts.unreadable -> Presence.DIFFERENT

@@ -1,5 +1,6 @@
 package io.github.thyselfapp.flow
 
+import io.github.thyselfapp.storage.StorageException.Kind
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlin.test.Test
@@ -96,6 +97,17 @@ class BackupPassphraseTest {
         assertEquals(emptyList(), b.storage.calls)
         assertEquals(emptyList(), b.files.calls)
         assertTrue(b.state.idle)
+    }
+
+    @Test
+    fun savingAnswersTheCheckItCancelled() = backupTest { b ->
+        b.showSaving(stored("a"))
+        b.storage.fail("allFinished", Kind.OTHER)
+        b.flow.passphraseTyped(b.at, HARD, HARD)
+        b.save()
+        assertEquals(BackupMessage.CANNOT_OPEN, b.state.message)
+        assertNull(b.state.problem)
+        assertTrue(b.state.canSave)
     }
 
     @Test

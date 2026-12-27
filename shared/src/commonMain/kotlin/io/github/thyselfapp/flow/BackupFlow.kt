@@ -209,7 +209,7 @@ class BackupFlow internal constructor(
             when {
                 s.page != SAVING || !s.usable -> null
                 differ(first, second) -> s.copy(differs = true)
-                else -> s.begun(ENCRYPTING)
+                else -> s.begun(ENCRYPTING).copy(differs = false)
             }
         }
         if (began?.underway == ENCRYPTING) encrypt(began, first, leftOut = 0, files)
@@ -222,7 +222,7 @@ class BackupFlow internal constructor(
                 s.leaveOut != count -> null
                 s.file != null -> s.copy(leaveOut = null)
                 differ(first, second) -> s.copy(leaveOut = null, differs = true)
-                else -> s.begun(ENCRYPTING)
+                else -> s.begun(ENCRYPTING).copy(differs = false)
             }
         }
         if (began?.underway == ENCRYPTING) encrypt(began, first, count, files)
@@ -237,6 +237,8 @@ class BackupFlow internal constructor(
                 ends(from) { it.ended().copy(strength = strength.takeUnless { _ -> it.turned(from) }) }
                 return@launch
             }
+            // The check that was still to come was cancelled, so this is its answer.
+            ends(from) { if (it.turned(from)) it else it.copy(strength = strength) }
             val made = attempt { made(passphrase, leftOut) }.getOrElse { Made.Not(BackupMessage.FAILED) }
             val next = ends(from) { s ->
                 when (made) {
@@ -364,7 +366,7 @@ class BackupFlow internal constructor(
             val opened = result.getOrNull()
             val next = ends(began) { s ->
                 when {
-                    result.isFailure -> s.ended(BackupMessage.FILE_UNREADABLE)
+                    result.isFailure -> s.withoutTyped().ended(BackupMessage.FILE_UNREADABLE)
                     opened == null -> s.ended(BackupMessage.WRONG)
                     else -> s.on(RESTORING).copy(holding = Holding.Opened(opened)).begun(COMPARING)
                 }

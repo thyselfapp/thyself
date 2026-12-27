@@ -46,20 +46,35 @@ class BackupUnfinishedTest {
         assertEquals(listOf("open"), file.ids())
     }
 
-    @Test
-    fun oneFinishedWhileSavingIsInItOnce() = backupTest { b ->
-        b.rig.storage.disk = unfinished("open")
-        b.showSaving()
-        b.type()
-        b.storage.hold("allFinished")
-        b.save()
-        b.storage.sessions["open"] = stored("open")
-        b.storage.release("allFinished")
-        b.settle()
+    /** Begins to save, and finishes the session before or after the finished ones are read. */
+    private fun BackupRig.finishedWhileSaving(before: Boolean): List<String> {
+        rig.storage.disk = unfinished("open")
+        showSaving()
+        type()
+        storage.hold("allFinished")
+        if (before) storage.sessions["open"] = stored("open")
+        save()
+        rig.flow.continueDraft("open")
+        rig.finish()
+        rig.flow.reply(checkNotNull(rig.state.ask), yes = true)
+        settle()
+        assertNull(rig.state.writing)
+        storage.release("allFinished")
+        settle()
         val file = FakeFile()
-        b.flow.newPicked(file)
-        b.settle()
-        assertEquals(listOf("open"), file.ids())
+        flow.newPicked(file)
+        settle()
+        return file.ids()
+    }
+
+    @Test
+    fun oneFinishedAfterTheFinishedOnesWereReadIsInIt() = backupTest { b ->
+        assertEquals(listOf("open"), b.finishedWhileSaving(before = false))
+    }
+
+    @Test
+    fun oneFinishedBeforeThatIsInItOnce() = backupTest { b ->
+        assertEquals(listOf("open"), b.finishedWhileSaving(before = true))
     }
 
     @Test
