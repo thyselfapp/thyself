@@ -202,6 +202,29 @@ class SessionFlow internal constructor(
         if (began != null) scope.launch { open() }
     }
 
+    /**
+     * An unfinished session was added to the database from a backup. With none held, it's read as at the start, and
+     * until it has been nothing can be started.
+     */
+    fun draftAdded() {
+        if (readAdded()) return
+        // Something is under way, which can only be a start that will find the session there and fail.
+        scope.launch {
+            state.first { it.idle }
+            readAdded()
+        }
+    }
+
+    private fun readAdded(): Boolean {
+        val began = update { c ->
+            val s = c.state
+            if (s.screen != Screen.START || !s.idle || s.writing != null) return@update null
+            c.with { copy(underway = Underway.OPENING, readFailed = false, failed = null, finished = false) }
+        }
+        if (began != null) scope.launch { open() }
+        return began != null
+    }
+
     private suspend fun open() {
         val read = attempt { storage.draft() }
         val draft = read.getOrNull()
