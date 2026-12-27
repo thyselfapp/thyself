@@ -98,6 +98,66 @@ class ScreenStringsTest {
         "left_out_ask_one" to "Leave one session out? It can't be read.",
         "left_out_ask_many" to "Leave %1\$d sessions out? They can't be read.",
         "left_out_yes" to "Leave out and go on",
+        "backup_title" to "Backup",
+        "backup_about" to
+            "A backup is one file with all your sessions, locked with a passphrase. Keep it somewhere " +
+            "other than this phone.",
+        "backup_save" to "Save a backup",
+        "restore_start" to "Restore from a backup",
+        "backup_lost" to
+            "Without the passphrase, nobody can open the backup, and that includes you. Thyself " +
+            "doesn't keep it, so write it down somewhere safe.",
+        "backup_words" to
+            "Four or more random words with spaces between them work well. Avoid names, dates and " +
+            "well-known phrases.",
+        "passphrase" to "Passphrase",
+        "passphrase_again" to "The same passphrase again",
+        "passphrase_show" to "Show it",
+        "passphrase_hide" to "Hide it",
+        "passphrase_easy" to "That's too easy to guess. Try adding another word or two.",
+        "passphrase_checking" to "Checking how hard it is to guess.",
+        "passphrase_unchecked" to "The passphrase couldn't be checked, so the backup can't be saved yet.",
+        "passphrase_differs" to "The two aren't the same yet.",
+        "backup_choose" to "Choose where to save it",
+        "backup_working" to "This takes a few seconds.",
+        "backup_saved" to "Backup saved.",
+        "backup_failed" to "The backup wasn't saved. Try again, under a new name.",
+        "backup_too_big" to
+            "You've written more than one backup can hold, so it wasn't saved. You can still share " +
+            "your sessions from Past sessions.",
+        "backup_not_empty" to
+            "That file already has something in it, so it was left as it is. Save the backup under a " +
+            "new name.",
+        "restore_open" to "Open it",
+        "restore_no_picker" to "Choosing a file didn't start.",
+        "restore_unreadable" to "That file couldn't be read.",
+        "restore_too_big" to
+            "That file is too big for this version of Thyself. If it's a backup, update the app to " +
+            "open it.",
+        "restore_not_backup" to "That file isn't a Thyself backup, or part of it is missing.",
+        "backup_newer" to "That backup was made by a newer version of Thyself. Update the app to open it.",
+        "restore_wrong" to "That didn't open it. Either the passphrase is different, or the file is damaged.",
+        "restore_has_one" to "1 session in the backup.",
+        "restore_has_many" to "%1\$d sessions in the backup.",
+        "restore_new_none" to "They're all on this phone already.",
+        "restore_new_one" to "1 of them isn't on this phone yet.",
+        "restore_new_many" to "%1\$d of them aren't on this phone yet.",
+        "restore_different_one" to
+            "1 isn't the same as the one on this phone, which stays as it is. Keep the backup if you " +
+            "may want its version.",
+        "restore_different_many" to
+            "%1\$d aren't the same as the ones on this phone, which stay as they are. Keep the backup " +
+            "if you may want its versions.",
+        "restore_bad_one" to "1 can't be read, and won't be added.",
+        "restore_bad_many" to "%1\$d can't be read, and won't be added.",
+        "restore_draft_stays" to
+            "The unfinished session in the backup can't be added while you have one here. It stays in " +
+            "the backup.",
+        "restore_add" to "Add them",
+        "restore_added_one" to "1 session added.",
+        "restore_added_many" to "%1\$d sessions added.",
+        "restore_failed" to "The sessions couldn't be added. Nothing on this phone has changed.",
+        "restore_full" to "Your phone is out of space, so no sessions were added.",
     )
 
     @Test

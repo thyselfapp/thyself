@@ -6,7 +6,9 @@ import io.github.thyselfapp.backup.AndroidBackupCipher
 import io.github.thyselfapp.backup.AndroidPassphraseCheck
 import io.github.thyselfapp.export.ExportFiles
 import io.github.thyselfapp.export.ExportSink
+import io.github.thyselfapp.flow.BackupFiles
 import io.github.thyselfapp.flow.BackupFlow
+import io.github.thyselfapp.flow.Flows
 import io.github.thyselfapp.flow.HistoryFlow
 import io.github.thyselfapp.flow.SessionFlow
 import io.github.thyselfapp.screens.loadExportText
@@ -28,25 +30,18 @@ import kotlin.time.Clock
  * the first time it's asked for. Turning the phone or closing the activity loses nothing and cancels nothing.
  */
 object AppProcess {
-    private class Made(
-        val flow: SessionFlow,
-        val history: HistoryFlow,
-        val files: ExportFiles,
-        val backup: BackupFlow,
-        val backupFiles: AndroidBackupFiles,
-    )
+    private class Made(val flows: Flows, val files: ExportFiles, val backupFiles: AndroidBackupFiles)
 
     private var made: Made? = null
 
     @Synchronized
     private fun made(context: Context) = made ?: make(context.applicationContext).also { made = it }
 
-    fun flow(context: Context): SessionFlow = made(context).flow
-
-    fun history(context: Context): HistoryFlow = made(context).history
+    fun flows(context: Context): Flows = made(context).flows
 
     /** For each new activity: what Android's file pickers answer goes to the backup's flow. */
-    fun registerPickers(activity: ComponentActivity) = made(activity).run { backupFiles.register(activity, backup) }
+    fun pickers(activity: ComponentActivity): BackupFiles =
+        made(activity).run { backupFiles.also { it.register(activity, flows.backup) } }
 
     /** Shares and copies from the [activity] on screen. */
     @Suppress("InjectDispatcher") // The one place the dispatchers are chosen.
@@ -87,6 +82,6 @@ object AppProcess {
             today = { Clock.System.todayIn(zone()) },
             scope = scope,
         )
-        return Made(flow, history, files, backup, AndroidBackupFiles(app, Dispatchers.IO, Dispatchers.Main))
+        return Made(Flows(flow, history, backup), files, AndroidBackupFiles(app, Dispatchers.IO, Dispatchers.Main))
     }
 }

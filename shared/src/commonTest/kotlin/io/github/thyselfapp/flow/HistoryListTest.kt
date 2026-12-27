@@ -83,6 +83,17 @@ class HistoryListTest {
     }
 
     @Test
+    fun thereAreNoneOnlyOnceAListWithNoneWasRead() = historyTest { h ->
+        assertFalse(h.state.hasNone)
+        h.showList()
+        assertTrue(h.state.hasNone)
+        assertFalse(h.state.copy(listFailed = true).hasNone)
+        h.storage.show(listOf(HistoryEntry.Unreadable("broken", Instant.parse("2026-12-10T10:00:00Z"))))
+        h.settle()
+        assertFalse(h.state.hasNone)
+    }
+
+    @Test
     fun theUnfinishedSessionCanBeSharedOnceThereIsSomethingInIt() = historyTest { h ->
         assertFalse(h.rig.state.canShare)
         h.rig.begin()

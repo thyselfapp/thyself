@@ -97,6 +97,9 @@ data class HistoryState(
     /** There's a finished session, readable or not. */
     val hasSessions get() = !months.isNullOrEmpty()
 
+    /** It's known that there's none. Not so while the list hasn't been read, or couldn't be. */
+    val hasNone get() = !listFailed && months?.isEmpty() == true
+
     internal val entries get() = months.orEmpty().flatMap { it.rows }
 
     /** The dates to pick From and To from, newest first. */

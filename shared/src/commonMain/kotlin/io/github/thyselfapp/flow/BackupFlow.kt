@@ -130,8 +130,8 @@ class BackupFlow internal constructor(
 
     /** The start screen's Backup. */
     fun show() {
-        val s = session.state.value.takeIf { it.screen == Screen.START && it.idle }
-        if (s == null || s.readFailed || s.file != null) return
+        val s = session.state.value
+        if (!s.canBackUp || !s.idle) return
         update { if (it.page == null) it.on(BACKUP) else null }
     }
 

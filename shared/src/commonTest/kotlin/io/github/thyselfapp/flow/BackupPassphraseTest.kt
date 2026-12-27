@@ -1,5 +1,6 @@
 package io.github.thyselfapp.flow
 
+import io.github.thyselfapp.screens.canTryAgain
 import io.github.thyselfapp.storage.StorageException.Kind
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.advanceTimeBy
@@ -157,6 +158,44 @@ class BackupPassphraseTest {
         assertNull(b.state.problem)
         assertEquals(false, b.state.canSave)
         assertEquals(BackupPage.SAVING, b.state.page)
+    }
+
+    @Test
+    fun thatTheSessionsCantBeReadIsToldAlsoWithNothingToTryAgainWith() = backupTest { b ->
+        b.showSaving(stored("a"))
+        b.type()
+        b.storage.fail("allFinished", Kind.OTHER)
+        b.save()
+        assertTrue(b.state.canTryAgain)
+        b.flow.fieldsGone(b.at)
+        assertEquals(BackupMessage.CANNOT_OPEN, b.state.message)
+        assertEquals(false, b.state.canTryAgain)
+
+        // Turned before it failed.
+        b.type()
+        b.storage.hold("allFinished")
+        b.save()
+        b.flow.fieldsGone(b.at)
+        b.storage.release("allFinished")
+        b.settle()
+        assertNull(b.state.underway)
+        assertEquals(BackupMessage.CANNOT_OPEN, b.state.message)
+        assertEquals(false, b.state.canTryAgain)
+
+        // Emptied by hand.
+        b.type()
+        assertTrue(b.state.canTryAgain)
+        b.flow.passphraseTyped(b.at, "", HARD)
+        assertEquals(BackupMessage.CANNOT_OPEN, b.state.message)
+        assertEquals(false, b.state.canTryAgain)
+
+        // Only one of the two typed again, and one that's too easy.
+        for ((first, second) in listOf(HARD to "", "easy" to "easy")) {
+            b.flow.passphraseTyped(b.at, first, second)
+            b.settle()
+            assertEquals(BackupMessage.CANNOT_OPEN, b.state.message)
+            assertEquals(false, b.state.canTryAgain)
+        }
     }
 
     @Test

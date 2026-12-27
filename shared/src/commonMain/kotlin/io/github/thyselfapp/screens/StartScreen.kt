@@ -12,11 +12,12 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import io.github.thyselfapp.export.longDate
 import io.github.thyselfapp.flow.FlowState
-import io.github.thyselfapp.flow.HistoryFlow
+import io.github.thyselfapp.flow.Flows
 import io.github.thyselfapp.flow.SessionFlow
 import io.github.thyselfapp.session.Mode
 import io.github.thyselfapp.shared.resources.Res
 import io.github.thyselfapp.shared.resources.app_name
+import io.github.thyselfapp.shared.resources.backup_title
 import io.github.thyselfapp.shared.resources.draft_continue
 import io.github.thyselfapp.shared.resources.draft_delete
 import io.github.thyselfapp.shared.resources.draft_export
@@ -39,9 +40,12 @@ import org.jetbrains.compose.resources.stringResource
 /**
  * The start screen. Nothing is offered until it's known whether a session is held. With one held, only to continue
  * it, to delete it or to share it; otherwise a full and a short session. Once there's a finished one, a way to those.
+ * Last the way to a backup.
  */
 @Composable
-internal fun StartScreen(state: FlowState, flow: SessionFlow, history: HistoryFlow, hasSessions: Boolean) {
+internal fun StartScreen(state: FlowState, flows: Flows, hasSessions: Boolean) {
+    val flow = flows.session
+    val history = flows.history
     val colors = Thyself.colors
     val held = state.writing?.session
     ScreenColumn {
@@ -88,6 +92,10 @@ internal fun StartScreen(state: FlowState, flow: SessionFlow, history: HistoryFl
                 Modifier.padding(top = 16.dp),
                 ActionStyle.Quiet,
             )
+        }
+        // With no sessions too, because that's when someone restores.
+        if (state.canBackUp) {
+            ActionButton(stringResource(Res.string.backup_title), flows.backup::show, style = ActionStyle.Quiet)
         }
         if (held == null && state.canStart) HowItWorks()
     }

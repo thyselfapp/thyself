@@ -14,18 +14,17 @@ import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
-    private val flow get() = AppProcess.flow(this)
+    private val flows get() = AppProcess.flows(this)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         keepWordsInTheApp()
-        val flow = flow
-        val history = AppProcess.history(this)
+        val flows = flows
         val sink = AppProcess.sink(this)
-        AppProcess.registerPickers(this)
-        lifecycleScope.launch { repeatOnLifecycle(Lifecycle.State.STARTED) { history.followWhileShown() } }
-        setContent { App(flow, history, sink) { enabled, onBack -> BackHandler(enabled, onBack) } }
+        val pickers = AppProcess.pickers(this)
+        lifecycleScope.launch { repeatOnLifecycle(Lifecycle.State.STARTED) { flows.history.followWhileShown() } }
+        setContent { App(flows, sink, pickers) { enabled, onBack -> BackHandler(enabled, onBack) } }
     }
 
     // What the user writes isn't offered to autofill services or to Android's content capture.
@@ -44,6 +43,6 @@ class MainActivity : ComponentActivity() {
 
     override fun onStop() {
         super.onStop()
-        if (!isChangingConfigurations) flow.appBackgrounded()
+        if (!isChangingConfigurations) flows.session.appBackgrounded()
     }
 }

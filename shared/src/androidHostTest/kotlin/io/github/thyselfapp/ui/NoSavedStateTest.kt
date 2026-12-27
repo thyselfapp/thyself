@@ -71,7 +71,16 @@ class NoSavedStateTest {
 
     /** The code without its comments, so a note saying what's not done doesn't count as doing it. */
     internal fun withoutComments(text: String): String =
-        text.replace(Regex("""/\*[\s\S]*?\*/"""), " ").replace(Regex("""//[^\n]*"""), " ")
+        stringOrComment.replace(text) { if (it.value.startsWith("/")) " " else it.value }
+
+    /** Strings and characters too, because a comment can't begin inside one, as in a file type of any kind. */
+    private val stringOrComment = listOf(
+        "\"\"\"[\\s\\S]*?\"\"\"",
+        """"(?:\\.|[^"\\\n])*+"""",
+        """'(?:\\.|[^'\\\n])'""",
+        """/\*[\s\S]*?\*/""",
+        """//[^\n]*""",
+    ).joinToString("|").toRegex()
 
     internal fun findings(name: String, text: String): List<String> {
         val code = withoutComments(text)
@@ -112,6 +121,10 @@ class NoSavedStateTest {
             for (file in files) assertEquals(emptyList(), findings(file, "val a = x.$word"))
         }
         assertEquals(listOf("ExportFileProvider.kt uses EXTRA_TEXT"), findings("ExportFileProvider.kt", "EXTRA_TEXT"))
+        for (string in listOf("\"*/*\"", "\"\"\"*/*\"\"\"", "\"\\\"/*\"", "'\"' + \"/*\"", "\"https://a\"")) {
+            val found = findings("A.kt", "val a = $string; Log.d(b)\n/** c */")
+            assertEquals(listOf("A.kt uses a log"), found, string)
+        }
         assertEquals(emptyList(), findings("A.kt", "// rememberSaveable\n/* Dialog( */ val x = DraftSaver()"))
     }
 }
