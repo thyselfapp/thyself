@@ -14,8 +14,8 @@ import io.github.thyselfapp.flow.BackupFlow
 import io.github.thyselfapp.flow.PickedFile
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.withContext
 
 /**
@@ -30,7 +30,8 @@ class AndroidBackupFiles(
 ) : BackupFiles {
     private class Pickers(val new: ActivityResultLauncher<String>, val existing: ActivityResultLauncher<Array<String>>)
 
-    private val inFront = MutableStateFlow<Pickers?>(null)
+    /** Of the activities in front, the latest last. With two windows side by side that's both of them. */
+    private val inFront = MutableStateFlow(emptyList<Pickers>())
 
     /**
      * For `onCreate`, each time and always in the same order: Android then gives the answer to the new activity, also
@@ -43,11 +44,11 @@ class AndroidBackupFiles(
         )
         activity.lifecycle.addObserver(object : DefaultLifecycleObserver {
             override fun onResume(owner: LifecycleOwner) {
-                inFront.value = pickers
+                inFront.update { it - pickers + pickers }
             }
 
             override fun onPause(owner: LifecycleOwner) {
-                inFront.compareAndSet(pickers, null)
+                inFront.update { it - pickers }
             }
         })
     }
@@ -60,9 +61,9 @@ class AndroidBackupFiles(
     // Anything thrown, as without any app that has a picker, means that it didn't open.
     private suspend fun open(launch: (Pickers) -> Unit): Boolean = withContext(main) {
         while (true) {
-            val pickers = inFront.filterNotNull().first()
+            val pickers = inFront.first { it.isNotEmpty() }.last()
             // It can have been left between the two lines.
-            if (inFront.value === pickers) {
+            if (pickers in inFront.value) {
                 launch(pickers)
                 break
             }
