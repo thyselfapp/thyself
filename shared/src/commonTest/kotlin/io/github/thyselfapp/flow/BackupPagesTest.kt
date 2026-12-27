@@ -89,6 +89,35 @@ class BackupPagesTest {
     }
 
     @Test
+    fun aNewerDatabaseIsToldToo() = backupTest { b ->
+        b.showBackup()
+        b.rig.flow.fileFailed(Kind.NEWER)
+        b.settle()
+        assertEquals(BackupMessage.NEWER, b.state.message)
+        assertEquals(false, b.state.usable)
+    }
+
+    @Test
+    fun backCancelsReadingAFileAndComparing() = backupTest { b ->
+        b.showBackup()
+        b.pick(backupOf(stored("a")).apply { hold("read") })
+        assertEquals(BackupUnderway.READING, b.state.underway)
+        b.flow.back(b.at)
+        assertNull(b.state.page)
+        b.flow.show()
+        b.pick(backupOf(stored("a")))
+        b.storage.hold("compare")
+        b.open()
+        assertEquals(BackupUnderway.COMPARING, b.state.underway)
+        b.flow.back(b.at)
+        b.storage.release("compare")
+        b.settle()
+        assertEquals(BackupPage.BACKUP, b.state.page)
+        assertNull(b.state.numbers)
+        assertNull(b.state.holding)
+    }
+
+    @Test
     fun theLayoutChangesWithThePageTheQuestionAndTheMessage() = backupTest { b ->
         b.showSaving(stored("a"))
         val typing = b.state.layout

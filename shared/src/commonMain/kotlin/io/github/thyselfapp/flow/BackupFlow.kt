@@ -29,6 +29,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -233,14 +234,14 @@ class BackupFlow internal constructor(
             // Whatever the button did, and about this very text.
             val strength = strengthOf(passphrase)
             if (strength != Strength.HARD) {
-                ends(from) { it.ended().copy(strength = strength) }
+                ends(from) { it.ended().copy(strength = strength.takeUnless { _ -> it.turned(from) }) }
                 return@launch
             }
             val made = attempt { made(passphrase, leftOut) }.getOrElse { Made.Not(BackupMessage.FAILED) }
             val next = ends(from) { s ->
                 when (made) {
                     is Made.Whole -> s.withoutTyped().copy(underway = CHOOSING_NEW, holding = made.file)
-                    is Made.SomeUnreadable -> s.ended().copy(leaveOut = made.count)
+                    is Made.SomeUnreadable -> s.ended().copy(leaveOut = made.count.takeUnless { s.turned(from) })
                     is Made.Not -> s.ended(made.message)
                 }
             } ?: return@launch
@@ -252,11 +253,22 @@ class BackupFlow internal constructor(
         }
     }
 
+    // The fields have been emptied since, so there's nothing left to say yes with, or to call too easy.
+    private fun BackupState.turned(from: BackupState) = typed != from.typed
+
+    // Without knowing whether there's an unfinished session, a backup could leave it out and say nothing. Trying again
+    // reads it again too.
+    private suspend fun sessionsState(): FlowState {
+        session.load()
+        return session.state.first { it.screen != Screen.LOADING && it.underway != Underway.OPENING }
+    }
+
     private suspend fun made(passphrase: String, leftOut: Int): Made {
+        // Before the finished ones, so that one finished in between is in both and not in neither.
+        val now = sessionsState()
         val read = attempt { storage.allFinished() }
-        val export = read.getOrNull() ?: return Made.Not(BackupMessage.CANNOT_OPEN, read.kind())
-        val now = session.state.value
-        // One that was finished since is in both.
+        val export = read.getOrNull()
+        if (now.readFailed || export == null) return Made.Not(BackupMessage.CANNOT_OPEN, read.kind())
         val held = now.writing?.session?.takeUnless { h -> h.isEmpty() || export.sessions.any { it.id == h.id } }
         val sessions = export.sessions + listOfNotNull(held)
         val unreadable = export.unreadable.size + if (now.unreadableDraft != null) 1 else 0
@@ -277,7 +289,8 @@ class BackupFlow internal constructor(
                 s.underway == CHOOSING_NEW ->
                     if (file == null) s.ended().copy(holding = null) else s.begun(WRITING)
 
-                file == null || !canCome(s) -> null
+                // A picker left after Back was tapped.
+                (file == null && s.page != null) || !canCome(s) -> null
 
                 // The app was closed behind the picker, or Back was tapped before it answered.
                 else -> s.copy(page = s.page ?: BACKUP, notice = BackupMessage.FAILED)

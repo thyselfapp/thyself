@@ -156,7 +156,8 @@ class BackupSavingTest {
     fun anAppClosedBehindThePickerSaysItWasntSaved() = backupTest { b ->
         val file = FakeFile()
         b.flow.newPicked(null)
-        assertNull(b.state.page)
+        assertEquals(BackupMessage.FAILED, b.state.message)
+        b.flow.back(b.at)
         b.flow.newPicked(file)
         b.settle()
         assertEquals(BackupPage.BACKUP, b.state.page)
