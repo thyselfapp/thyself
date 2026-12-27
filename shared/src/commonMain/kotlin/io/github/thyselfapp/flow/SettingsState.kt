@@ -3,7 +3,11 @@ package io.github.thyselfapp.flow
 import io.github.thyselfapp.settings.Settings
 
 /** The pages. Closed, the start screen is showing. */
-enum class SettingsPage { SETTINGS, }
+enum class SettingsPage(internal val above: SettingsPage?) {
+    SETTINGS(null),
+    ABOUT(SETTINGS),
+    LICENCES(ABOUT),
+}
 
 /** Where a tap was drawn. [visit] is another one each time a page is gone to. */
 data class SettingsAt(val page: SettingsPage, val visit: Int)
@@ -18,6 +22,9 @@ enum class SettingsMessage {
 
     /** The phone has no PIN, pattern or password. */
     NO_PIN,
+
+    /** No app opened the link. [SettingsState.link] is its address. */
+    LINK_FAILED,
 }
 
 /** Everything a settings page draws. [settings] are as they were last written, whatever page is open. */
@@ -31,6 +38,10 @@ data class SettingsState(
     val canAsk: Boolean = true,
     /** What the lock is to be once Android says that it's them. It isn't under way: the answer may never come. */
     internal val wantedLock: Boolean? = null,
+    /** The address that no app opened. */
+    val link: String? = null,
+    /** Goes up with each link that no app opened, so that the page goes back up to the message each time. */
+    val linksFailed: Int = 0,
     internal val visit: Int = 0,
 ) {
     val writing get() = writes > 0
@@ -39,7 +50,12 @@ data class SettingsState(
 
     /** Of what's true, the first in the order of [SettingsMessage]. */
     val message get() = when {
+        page == SettingsPage.ABOUT || page == SettingsPage.LICENCES -> SettingsMessage.LINK_FAILED.takeIf {
+            link != null
+        }
+
         failed == SettingsMessage.LOCK_FAILED && !canAsk -> SettingsMessage.NO_PIN
+
         else -> failed ?: SettingsMessage.NO_PIN.takeIf { !canAsk }
     }
 
@@ -54,7 +70,7 @@ data class SettingsState(
 }
 
 /** What there is to tap on a settings page, as far as a tap can change it. */
-data class SettingsLayout(val at: SettingsAt?, val message: SettingsMessage?, val lock: Boolean)
+data class SettingsLayout(val at: SettingsAt?, val message: SettingsMessage?, val lock: Boolean, val linksFailed: Int)
 
 /** When this changes, something else can be under the finger, as with [FlowState.layout]. */
-val SettingsState.layout get() = SettingsLayout(at, message, settings.lock)
+val SettingsState.layout get() = SettingsLayout(at, message, settings.lock, linksFailed)

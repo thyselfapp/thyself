@@ -7,8 +7,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import io.github.thyselfapp.export.ExportSink
-import io.github.thyselfapp.flow.BackupFiles
 import io.github.thyselfapp.flow.BackupState
 import io.github.thyselfapp.flow.FlowState
 import io.github.thyselfapp.flow.Flows
@@ -16,7 +14,6 @@ import io.github.thyselfapp.flow.HistoryState
 import io.github.thyselfapp.flow.Screen
 import io.github.thyselfapp.flow.SettingsState
 import io.github.thyselfapp.flow.layout
-import io.github.thyselfapp.lock.Asker
 import io.github.thyselfapp.screens.AskLayer
 import io.github.thyselfapp.screens.BackupScreen
 import io.github.thyselfapp.screens.HistoryScreen
@@ -35,12 +32,11 @@ import org.jetbrains.compose.resources.stringResource
 typealias BackHandler = @Composable (enabled: Boolean, onBack: () -> Unit) -> Unit
 
 /**
- * The screens, drawing what [flows] say and calling them. It holds nothing the user wrote itself. [sink] belongs to the
- * activity, and goes along with a tap that sends something, as [files] does with one that needs a file and [asker]
- * with one that needs the PIN or fingerprint. While the app is locked, none of the screens are there at all.
+ * The screens, drawing what [flows] say and calling them. It holds nothing the user wrote itself. While the app
+ * is locked, none of the screens are there at all.
  */
 @Composable
-fun App(flows: Flows, asker: Asker, sink: ExportSink, files: BackupFiles, backHandler: BackHandler) {
+fun App(flows: Flows, phone: Phone, backHandler: BackHandler) {
     val flow = flows.session
     val history = flows.history
     val newest = flow.state.latest()
@@ -78,13 +74,13 @@ fun App(flows: Flows, asker: Asker, sink: ExportSink, files: BackupFiles, backHa
     ThyselfTheme {
         Box {
             if (locked) {
-                LockedScreen { flows.lock.unlock(asker) }
+                LockedScreen { flows.lock.unlock(phone.asker) }
             } else {
                 AskLayer(state.ask, flow) {
                     if (writing != null) {
                         StepScreen(state, writing, flow, newest)
                     } else {
-                        Pages(flows, state, past, backup, settings, asker, sink, files)
+                        Pages(flows, state, past, backup, settings, phone)
                     }
                 }
             }
@@ -102,14 +98,12 @@ private fun Pages(
     past: HistoryState,
     backup: BackupState,
     settings: SettingsState,
-    asker: Asker,
-    sink: ExportSink,
-    files: BackupFiles,
+    phone: Phone,
 ) {
     when {
-        past.page != null -> HistoryScreen(past, flows.history, sink, state.writing?.session)
-        backup.page != null -> BackupScreen(backup, flows.backup, files, state.hasUnfinished || !past.hasNone)
-        settings.page != null -> SettingsScreen(settings, flows.settings, flows.lock, asker)
+        past.page != null -> HistoryScreen(past, flows.history, phone.sink, state.writing?.session)
+        backup.page != null -> BackupScreen(backup, flows.backup, phone.files, state.hasUnfinished || !past.hasNone)
+        settings.page != null -> SettingsScreen(settings, flows.settings, flows.lock, phone)
         state.screen == Screen.START -> StartScreen(state, flows, past.hasSessions)
     }
 }

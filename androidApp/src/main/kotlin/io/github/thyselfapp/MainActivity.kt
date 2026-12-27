@@ -24,13 +24,11 @@ class MainActivity : ComponentActivity() {
         hideAsSet()
         keepWordsInTheApp()
         val flows = flows
-        val asker = AppProcess.asker(this)
-        val sink = AppProcess.sink(this)
-        val pickers = AppProcess.pickers(this)
+        val phone = AppProcess.phone(this)
         lifecycleScope.launch { repeatOnLifecycle(Lifecycle.State.STARTED) { flows.history.followWhileShown() } }
         setContent {
             AskKeyboardNotToLearn {
-                App(flows, asker, sink, pickers) { enabled, onBack -> BackHandler(enabled, onBack) }
+                App(flows, phone) { enabled, onBack -> BackHandler(enabled, onBack) }
             }
         }
     }

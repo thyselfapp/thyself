@@ -14,6 +14,7 @@ import kotlinx.coroutines.sync.withLock
  * The settings and their pages. It reads [store] once, as it's made. A change counts once it's written, and until then
  * the switch stays as it was.
  */
+@Suppress("TooManyFunctions") // One for each thing a page or the lock can ask for, and each is short.
 class SettingsFlow(
     private val store: SettingsStore,
     private val session: SessionFlow,
@@ -38,7 +39,10 @@ class SettingsFlow(
     private fun tap(at: SettingsAt, change: (SettingsState) -> SettingsState?) =
         update { s -> if (s.at == at) change(s) else null }
 
-    private fun SettingsState.on(page: SettingsPage?) = copy(page = page, visit = visit + 1)
+    private fun SettingsState.on(page: SettingsPage?) = copy(page = page, visit = visit + 1, link = null)
+
+    // The settings' message has been seen once their page is left. One that came while on another page hasn't.
+    private fun SettingsState.leaving(page: SettingsPage) = if (page == SettingsPage.SETTINGS) failing(null) else this
 
     /** The start screen's Settings. */
     fun show() {
@@ -49,7 +53,17 @@ class SettingsFlow(
 
     /** Goes back a page. A change that's being written still counts. */
     fun back(at: SettingsAt) {
-        tap(at) { it.failing(null).on(null) }
+        tap(at) { it.leaving(at.page).on(at.page.above) }
+    }
+
+    /** Goes on to [page], from the page above it. */
+    fun open(at: SettingsAt, page: SettingsPage) {
+        tap(at) { if (page.above == at.page) it.leaving(at.page).on(page) else null }
+    }
+
+    /** A link on the page about the app was tapped. [failed] is its address if no app opened it. */
+    fun linkTapped(at: SettingsAt, failed: String?) {
+        tap(at) { it.copy(link = failed, linksFailed = it.linksFailed + if (failed == null) 0 else 1) }
     }
 
     /** Hide from screenshots, turned [on] or off. */

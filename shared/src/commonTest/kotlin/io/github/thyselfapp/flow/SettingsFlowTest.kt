@@ -210,6 +210,66 @@ class SettingsFlowTest {
     }
 
     @Test
+    fun backGoesUpOnePageAtATime() = settings { _, flow ->
+        flow.show()
+        flow.open(flow.at, SettingsPage.LICENCES)
+        assertEquals(SettingsPage.SETTINGS, flow.now.page, "Not past the page between")
+        for (page in listOf(SettingsPage.ABOUT, SettingsPage.LICENCES)) {
+            val before = flow.at
+            flow.open(before, page)
+            flow.open(before, page)
+            assertEquals(page, flow.now.page)
+        }
+        for (page in listOf(SettingsPage.ABOUT, SettingsPage.SETTINGS, null)) {
+            val before = flow.at
+            flow.back(before)
+            flow.back(before)
+            assertEquals(page, flow.now.page)
+        }
+    }
+
+    @Test
+    fun aLinkThatDoesntOpenShowsItsAddressUntilAnotherTapOrPage() = settings { _, flow ->
+        flow.show()
+        flow.open(flow.at, SettingsPage.ABOUT)
+        assertNull(flow.now.message)
+        flow.linkTapped(flow.at, failed = "https://a.example")
+        assertEquals(SettingsMessage.LINK_FAILED, flow.now.message)
+        assertEquals("https://a.example", flow.now.link)
+        flow.linkTapped(flow.at, failed = null)
+        assertNull(flow.now.message)
+        flow.linkTapped(flow.at, failed = "https://a.example")
+        val once = flow.now.layout
+        flow.linkTapped(flow.at, failed = "https://a.example")
+        assertNotEquals(once, flow.now.layout, "The same one again takes the page back up to the message")
+        flow.back(flow.at)
+        assertNull(flow.now.message)
+        flow.open(flow.at, SettingsPage.ABOUT)
+        assertNull(flow.now.message)
+    }
+
+    @Test
+    fun theSettingsMessagesAreOnlyOnTheirOwnPage() = settings { rig, flow ->
+        store.fails = true
+        store.gate = CompletableDeferred()
+        flow.show()
+        flow.hide(flow.at, on = false)
+        flow.open(flow.at, SettingsPage.ABOUT)
+        store.gate?.complete(Unit)
+        rig.settle()
+        assertNull(flow.now.message)
+        flow.phoneCanAsk(false)
+        assertNull(flow.now.message)
+        flow.open(flow.at, SettingsPage.LICENCES)
+        flow.back(flow.at)
+        flow.back(flow.at)
+        assertEquals(SettingsMessage.FAILED, flow.now.message)
+        flow.open(flow.at, SettingsPage.ABOUT)
+        flow.back(flow.at)
+        assertEquals(SettingsMessage.NO_PIN, flow.now.message)
+    }
+
+    @Test
     fun theStartScreensButtonComingIsAnotherLayout() {
         // With a database that can't be used, it's the only button that comes and goes.
         val start = FlowState(screen = Screen.START, file = Kind.DAMAGED)
