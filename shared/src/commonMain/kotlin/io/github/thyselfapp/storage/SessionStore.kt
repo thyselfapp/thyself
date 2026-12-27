@@ -131,7 +131,7 @@ class SessionStore internal constructor(source: DatabaseSource, io: CoroutineDis
     // Android's driver then still thinks it's in that transaction: from then on nothing is one, and the history
     // isn't told of changes. So a transaction that couldn't be ended means a new driver.
     @Suppress("TooGenericExceptionCaught") // Whatever it is becomes a StorageException.
-    private suspend fun <T> inTransaction(body: SessionQueries.() -> T): T = withContext(dispatcher) {
+    internal suspend fun <T> inTransaction(body: SessionQueries.() -> T): T = withContext(dispatcher) {
         var first: Throwable? = null
         try {
             val q = connection.queries()
@@ -204,23 +204,8 @@ class SessionStore internal constructor(source: DatabaseSource, io: CoroutineDis
      * Sessions that started on those dates, by their own offsets. One that can't be read is reported only if the
      * history lists it on those dates (by its start in UTC), so that a count from the list matches.
      */
-    suspend fun finishedBetween(from: LocalDate, to: LocalDate): Export = inTransaction {
-        val sessions = mutableListOf<Session>()
-        val unreadable = mutableListOf<String>()
-        for (entry in finishedHeaders(::entry).executeAsList().sortedForHistory().filter { it.date in from..to }) {
-            if (entry is HistoryEntry.Unreadable) {
-                unreadable += entry.id
-            } else {
-                try {
-                    sessions += read(entry.id) ?: throw StorageException(Kind.OTHER)
-                } catch (e: StorageException) {
-                    if (e.kind != Kind.UNREADABLE) throw e
-                    unreadable += entry.id
-                }
-            }
-        }
-        Export(sessions, unreadable)
-    }
+    suspend fun finishedBetween(from: LocalDate, to: LocalDate): Export =
+        inTransaction { finished { it.date in from..to } }
 
     /** After DAMAGED only, and only the user may choose it. Renames the file and starts a new database. */
     suspend fun setAside() = inStore { connection.setAside() }
@@ -235,7 +220,7 @@ class SessionStore internal constructor(source: DatabaseSource, io: CoroutineDis
     }
 }
 
-private fun Session.toRow() = Row(
+internal fun Session.toRow() = Row(
     id,
     startedAt.toEpochMilliseconds(),
     offset.totalSeconds.toLong(),
@@ -244,8 +229,27 @@ private fun Session.toRow() = Row(
     encodeNotes(notes),
 )
 
+/** The finished sessions whose entry in the history is [wanted], newest first. */
+internal fun SessionQueries.finished(wanted: (HistoryEntry) -> Boolean): Export {
+    val sessions = mutableListOf<Session>()
+    val unreadable = mutableListOf<String>()
+    for (entry in finishedHeaders(::entry).executeAsList().sortedForHistory().filter(wanted)) {
+        if (entry is HistoryEntry.Unreadable) {
+            unreadable += entry.id
+        } else {
+            try {
+                sessions += read(entry.id) ?: throw StorageException(Kind.OTHER)
+            } catch (e: StorageException) {
+                if (e.kind != Kind.UNREADABLE) throw e
+                unreadable += entry.id
+            }
+        }
+    }
+    return Export(sessions, unreadable)
+}
+
 // In pieces, in the caller's transaction, because Android refuses a row over about 2 MB.
-private fun SessionQueries.read(id: String): Session? {
+internal fun SessionQueries.read(id: String): Session? {
     val row = selectRow(id).executeAsOneOrNull() ?: return null
     val text = StringBuilder()
     var from = 0L
