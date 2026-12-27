@@ -10,6 +10,7 @@ import kotlinx.coroutines.flow.first
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.time.Duration.Companion.days
 
@@ -93,13 +94,12 @@ class StoreBackupTest : StoreTest() {
     }
 
     @Test
-    fun noUserTextIsInAnError() {
-        val store = store()
-        val one = newSession().addFragment(Question.ANXIOUS, MARKER, "f0").finished()
-        run { store.add(listOf(one)) }
-        sql("DROP TABLE session")
-        val error = assertFailsWith<StorageException> { run { store.add(listOf(one)) } }
-        assertEquals(false, error.stackTraceToString().contains(MARKER))
+    fun whatSqliteSaysIsInNoError() {
+        run { store().add(listOf(restored("a"))) }
+        sql("CREATE TRIGGER t BEFORE INSERT ON session BEGIN SELECT RAISE(ABORT, '$MARKER'); END")
+        val error = assertFailsWith<StorageException> { run { store().add(listOf(restored("b"))) } }
+        assertFalse(error.stackTraceToString().contains(MARKER))
         assertNull(error.cause)
+        assertEquals(emptyList(), savedRow("b"))
     }
 }
