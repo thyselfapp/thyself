@@ -92,7 +92,7 @@ internal fun encodeNotes(notes: List<QuestionNotes>): String {
 }
 
 /** A half emoji can't be saved as text, so it's written as an escape, which only ever sits inside a string. */
-private fun escapeLoneSurrogates(text: String): String = buildString {
+internal fun escapeLoneSurrogates(text: String): String = buildString {
     var i = 0
     while (i < text.length) {
         val c = text[i]
