@@ -50,6 +50,12 @@ and F-Droid's build server keep working, and the Kotlin/Native compiler for both
 Versions no longer used drop out, and the script stops if a file already listed comes back with a
 different checksum.
 
+Every Monday [a workflow](.github/workflows/dependency-updates.yml) checks for newer versions and
+known vulnerabilities. An agent tries the updates, and the bot account opens them as one PR for the
+maintainer to approve, holding only version numbers and checksums. Updates that need code changes are
+listed there and done by hand, and GitHub Actions' own versions aren't covered. While one of these PRs
+is open, the next run is skipped.
+
 ## Pull requests
 
 - Keep each PR small, about ten minutes to review.

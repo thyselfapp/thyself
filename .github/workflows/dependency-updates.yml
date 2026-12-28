@@ -1,0 +1,311 @@
+name: Dependency updates
+
+# Once a week an agent finds newer versions of the dependencies and proves the build works with them.
+# Only version numbers and checksums reach the PR, which comes from the bot account and which the
+# maintainer approves like any other high PR. Nothing here can approve, merge, sign or release.
+
+on:
+  schedule:
+    - cron: '12 5 * * 1' # Mondays, 05:12 UTC. GitHub only runs schedules from main.
+  workflow_dispatch:
+  pull_request: # TEMPORARY, for testing
+    paths: [.github/workflows/dependency-updates.yml]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: dependency-updates
+  cancel-in-progress: false
+
+jobs:
+  # One update at a time: while the last one is open, there's nothing to add until it's decided.
+  waiting:
+    name: Look for an open update
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    permissions:
+      pull-requests: read
+    outputs:
+      number: ${{ steps.find.outputs.number }}
+    steps:
+      - id: find
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          number=$(gh pr list --base main --state open --limit 200 --json number,headRefName,isCrossRepository \
+            --jq 'map(select((.isCrossRepository | not) and (.headRefName | startswith("deps/"))))[0].number // empty')
+          echo "number=$number" >> "$GITHUB_OUTPUT"
+          if [ -n "$number" ]; then echo "PR $number is still open, so no update this week." >> "$GITHUB_STEP_SUMMARY"; fi
+
+  # Runs the agent, which reads release notes from the web, so it's given nothing worth stealing
+  # beyond its own Claude token: GitHub access is read-only, and its work leaves as a patch.
+  update:
+    name: Update and build
+    needs: waiting
+    if: needs.waiting.outputs.number == ''
+    runs-on: ubuntu-26.04
+    timeout-minutes: 150
+    env:
+      # Keeps the Claude token out of the environment of the commands the agent runs.
+      CLAUDE_CODE_SUBPROCESS_ENV_SCRUB: '1'
+      # Builds take longer than the agent's usual limits: 20 minutes by default, 45 at most.
+      BASH_DEFAULT_TIMEOUT_MS: '1200000'
+      BASH_MAX_TIMEOUT_MS: '2700000'
+      # A build moved to the background can be left behind when the agent ends its turn.
+      CLAUDE_CODE_DISABLE_BACKGROUND_TASKS: '1'
+    outputs:
+      changed: ${{ steps.patch.outputs.changed }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-java@77dd5b2ce225ea11469928ac317850245a74ae78 # v6.2.0
+        with:
+          distribution: temurin
+          java-version: 21
+
+      # Read-only, so this step doesn't save what the agent's builds download to the cache main uses.
+      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+        with:
+          cache-provider: basic
+          cache-read-only: true
+
+      # If main is already broken, stop: no update could be told apart from the breakage.
+      # Then stop Gradle, so the agent's builds can't reuse a process from outside its sandbox.
+      - name: Check main before changing anything
+        run: |
+          ./gradlew check assembleDebug assembleRelease
+          ./gradlew --stop
+
+      # Keeping the token from the agent's commands needs this sandbox. Without it none of them run.
+      # The action installs it the same way, but only for a setting this workflow doesn't use.
+      - name: Install the sandbox
+        shell: bash
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends bubblewrap socat
+          if [ -f /proc/sys/kernel/apparmor_restrict_unprivileged_userns ]; then
+            sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          fi
+          bwrap --ro-bind / / --proc /proc --dev /dev --unshare-pid true
+
+      # The sandbox leaves a .git/commondir that Spotless can't read. Naming the line endings stops
+      # Spotless opening .git at all. https://github.com/anthropics/claude-code/issues/105401
+      - name: Work around a sandbox bug that breaks Spotless
+        shell: bash
+        run: |
+          mkdir -p ~/.gradle/init.d
+          echo "allprojects { plugins.withId('com.diffplug.spotless') { spotless { lineEndings = 'UNIX' } } }" \
+            > ~/.gradle/init.d/spotless-line-endings.gradle
+
+      - id: claude
+        uses: anthropics/claude-code-action@bbf0250c9672175517039bce8e01e0ec1dfc7b23 # v1.0.298
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          github_token: ${{ github.token }} # Read-only, from the permissions above.
+          # The repository's Stop hook would build the new versions outside the sandbox, where a
+          # malicious plugin could read the Claude token.
+          settings: '{"disableAllHooks": true}'
+          prompt: Read .github/prompts/dependency-updates.md and do what it says.
+          claude_args: >-
+            --model sonnet
+            --allowedTools "Read,Edit,Write,Glob,Grep,Agent,WebFetch,Bash(./gradlew:*),Bash(python3:*),Bash(curl:*),Bash(git:*)"
+
+      # The action hides the session, since command output could hold secrets. The commands
+      # themselves and the last message are enough to see what went wrong.
+      - name: Show what the agent did
+        continue-on-error: true
+        if: ${{ !cancelled() && steps.claude.outputs.execution_file != '' }}
+        shell: bash
+        env:
+          PATH: /usr/bin:/bin # Not the folders the agent could have put its own jq or git in.
+          SESSION: ${{ steps.claude.outputs.execution_file }}
+        run: |
+          echo "Commands:"
+          jq -r '.[] | select(.type == "assistant") | .message.content[]? | select(.type == "tool_use" and .name == "Bash")
+            | "  " + (.input.command // "" | tostring | gsub("\\s+"; " ") | .[0:300])' "$SESSION"
+          echo "Refused:"
+          jq -r '.[] | select(.type == "result") | .permission_denials[]?
+            | "  " + .tool_name + " " + (.tool_input | tostring | .[0:300])' "$SESSION"
+          echo "Last message:"
+          jq -r '.[] | select(.type == "result") | .result // .subtype' "$SESSION"
+
+      - name: Save the changes as a patch
+        id: patch
+        shell: bash
+        env:
+          PATH: /usr/bin:/bin
+        run: |
+          # A fresh .git, since the agent could have left commands to run in the config of the other.
+          export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_SYSTEM=/dev/null GIT_WORK_TREE="$PWD"
+          GIT_DIR=$(mktemp -d)
+          export GIT_DIR
+          git init --quiet
+          git fetch --quiet --depth 1 "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" "$GITHUB_SHA"
+          git reset --quiet FETCH_HEAD
+          mkdir -p build/dependency-updates
+          if [ ! -s build/dependency-updates/report.md ]; then
+            echo "::error::The agent finished without writing its report."
+            exit 1
+          fi
+          head -c 60000 build/dependency-updates/report.md >> "$GITHUB_STEP_SUMMARY"
+          # Only the versions. New files are ignored, since the sandbox leaves empty ones behind. The
+          # checksums are left out, since only a Mac can list them all.
+          git add gradle/libs.versions.toml gradle/wrapper/gradle-wrapper.properties
+          others=$(git diff --name-only -- . ':(exclude)gradle/verification-metadata.xml')
+          if [ -n "$others" ]; then
+            echo "::error::The agent changed files it shouldn't: ${others//$'\n'/, }"
+            exit 1
+          fi
+          git diff --cached --binary --full-index "$GITHUB_SHA" > build/dependency-updates/changes.patch
+          if [ -s build/dependency-updates/changes.patch ]; then changed=true; else changed=false; fi
+          echo "changed=$changed" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: agent-changes
+          path: |
+            build/dependency-updates/changes.patch
+            build/dependency-updates/report.md
+          retention-days: 14
+          if-no-files-found: error
+
+      # An agent that couldn't check anything still finishes normally, which would look like a week
+      # with nothing to update.
+      - name: Fail if anything needs attention
+        shell: bash
+        run: |
+          status=$(cat build/dependency-updates/status.txt 2>/dev/null || true)
+          if [ "$status" != complete ]; then
+            echo "::error::The agent couldn't finish, or found something to look at. See the report in the run summary."
+            exit 1
+          fi
+
+  # The checksum list has to come from a Mac, which also compiles the iOS targets. The script builds
+  # and tests everything on the way. No secrets here, since it runs what the agent changed.
+  checksums:
+    name: Regenerate the checksums
+    needs: update
+    if: needs.update.outputs.changed == 'true'
+    runs-on: macos-26-intel # GitHub often runs short of its arm64 Macs, and drops the job.
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: agent-changes
+          path: ${{ runner.temp }}/update
+
+      # Before setup-gradle, which checks that the Gradle wrapper is a published one.
+      - name: Apply the agent's changes
+        run: git apply --index "$RUNNER_TEMP/update/changes.patch"
+
+      - uses: actions/setup-java@77dd5b2ce225ea11469928ac317850245a74ae78 # v6.2.0
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+        with:
+          cache-provider: basic
+          cache-read-only: true
+
+      - name: Regenerate the checksums
+        run: python3 scripts/update-verification-metadata.py
+
+      - name: Add them to the patch
+        shell: bash
+        run: |
+          git add gradle/verification-metadata.xml
+          git diff --cached --binary --full-index "$GITHUB_SHA" > "$RUNNER_TEMP/update/changes.patch"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: dependency-updates
+          path: ${{ runner.temp }}/update/
+          retention-days: 14
+          if-no-files-found: error
+
+  # Holds the bot's token, so it runs no code from the patch: it only commits it.
+  open-pr:
+    name: Open the PR
+    needs: [update, checksums]
+    if: needs.update.outputs.changed == 'true'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ secrets.DEPS_BOT_TOKEN }}
+      BRANCH: deps/${{ github.run_id }}-${{ github.run_attempt }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          token: ${{ secrets.DEPS_BOT_TOKEN }}
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: dependency-updates
+          path: ${{ runner.temp }}/update
+
+      # The maintainer can't approve a PR from their own account.
+      - name: Check this is the bot
+        run: test "$(gh api user --jq .login)" = frangipanes-bot
+
+      - name: Apply the patch
+        shell: bash
+        run: |
+          # Its own copy, from before the patch.
+          cp scripts/check_dependency_update.py "$RUNNER_TEMP/check.py"
+          git apply --index "$RUNNER_TEMP/update/changes.patch"
+          python3 -I "$RUNNER_TEMP/check.py"
+
+      - name: Open the PR
+        shell: bash
+        run: |
+          git config user.name frangipanes-bot
+          git config user.email 353692429+frangipanes-bot@users.noreply.github.com
+          git commit --quiet -m "Weekly dependency updates"
+          git push origin "HEAD:refs/heads/$BRANCH"
+          head -c 60000 "$RUNNER_TEMP/update/report.md" > "$RUNNER_TEMP/body.md"
+          gh pr create --head "$BRANCH" --base main --draft --title "TEST, please ignore: weekly dependency updates" \
+            --body-file "$RUNNER_TEMP/body.md" --label risk:high
+
+  # GitHub emails a failed scheduled run to whoever last edited the schedule, which is the bot.
+  report-failure:
+    name: Report a failure
+    needs: [waiting, update, checksums, open-pr]
+    if: ${{ always() && (contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')) }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    permissions:
+      issues: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TITLE: The weekly dependency update failed
+      RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+      RESULTS: "update: ${{ needs.update.result }}, checksums: ${{ needs.checksums.result }}, open-pr: ${{ needs.open-pr.result }}"
+    steps:
+      - name: Open an issue, or add to the open one
+        shell: bash
+        run: |
+          body="The run needs a look: $RUN
+
+          $RESULTS
+
+          The agent's report is in the run's summary. If a job was dropped before it started, use
+          'Re-run failed jobs'. If an update only fails in the checksums job, hold it back in
+          .github/prompts/dependency-updates.md, or it will be tried again next week."
+          number=$(gh issue list --state open --author 'github-actions[bot]' --json number,title \
+            --jq 'map(select(.title == env.TITLE))[0].number // empty')
+          if [ -n "$number" ]; then
+            gh issue comment "$number" --body "$body"
+          else
+            gh issue create --title "$TITLE" --body "$body" --assignee frangipanes
+          fi
