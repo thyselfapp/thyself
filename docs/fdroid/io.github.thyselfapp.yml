@@ -1,0 +1,39 @@
+AntiFeatures:
+  NonFreeAssets:
+    en-US: The questions and prompts are quoted from an article licensed CC BY-NC-ND 4.0.
+Categories:
+  - Meditation
+  - Mental Health
+  - Writing
+License: GPL-3.0-or-later
+AuthorName: frangipanes
+SourceCode: https://github.com/thyselfapp/thyself
+IssueTracker: https://github.com/thyselfapp/thyself/issues
+Changelog: https://github.com/thyselfapp/thyself/releases
+
+AutoName: Thyself
+
+RepoType: git
+Repo: https://github.com/thyselfapp/thyself.git
+Binaries: https://github.com/thyselfapp/thyself/releases/download/v%v/thyself-%v.apk
+
+Builds:
+  - versionName: 1.0.0
+    versionCode: 1
+    commit: db925fbf39d8286c948ebb568ec70256cf1fb502
+    subdir: androidApp
+    sudo:
+      - echo "deb https://deb.debian.org/debian trixie main" > /etc/apt/sources.list.d/trixie.list
+      - apt-get update
+      - apt-get install -y -t trixie openjdk-21-jdk-headless
+      - update-alternatives --auto java
+    output: build/outputs/apk/release/androidApp-release-unsigned.apk
+    gradle:
+      - yes
+
+AllowedAPKSigningKeys: 90eaf68937880bcd0be9c95e65ee38072340b318239cb873618bcf2c66813b2c
+
+AutoUpdateMode: Version
+UpdateCheckMode: Tags
+CurrentVersion: 1.0.0
+CurrentVersionCode: 1
