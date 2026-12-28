@@ -8,6 +8,8 @@ on:
   schedule:
     - cron: '12 5 * * 1' # Mondays, 05:12 UTC. GitHub only runs schedules from main.
   workflow_dispatch:
+  pull_request: # TEMPORARY, for testing
+    paths: [.github/workflows/dependency-updates.yml]
 
 permissions:
   contents: read
@@ -271,8 +273,8 @@ jobs:
           git commit --quiet -m "Weekly dependency updates"
           git push origin "HEAD:refs/heads/$BRANCH"
           head -c 60000 "$RUNNER_TEMP/update/report.md" > "$RUNNER_TEMP/body.md"
-          gh pr create --head "$BRANCH" --base main --title "Weekly dependency updates" \
-            --body-file "$RUNNER_TEMP/body.md" --label risk:high --reviewer frangipanes
+          gh pr create --head "$BRANCH" --base main --draft --title "TEST, please ignore: weekly dependency updates" \
+            --body-file "$RUNNER_TEMP/body.md" --label risk:high
 
   # GitHub emails a failed scheduled run to whoever last edited the schedule, which is the bot.
   report-failure:
