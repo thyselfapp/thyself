@@ -1,0 +1,29 @@
+Worries are hard to deal with while they're vague. Thyself gives you three questions to answer in writing: what you're anxious about, what you're upset about and what you're excited about.
+
+<b>How a session works</b>
+• First, write down whatever comes up, in a word or two each
+• Then pick one or two of those and work through a few prompts, until you know what they're about
+• A full session takes 20 to 30 minutes, and a short one about 5
+• Skip any prompt, stop whenever you like and finish later
+
+Past sessions are kept by month. You can read them again, share or copy them as Markdown text, or delete them.
+
+<b>Private, as you'd write less honestly otherwise</b>
+• The app can't use the internet. It has no account, no ads and no tracking
+• It's hidden from screenshots and from the list of recent apps, unless you turn that off. Your keyboard can still show in a recording
+• It can ask for your fingerprint, face or PIN before it opens
+• Apart from your keyboard and apps you've allowed to read your screen, other apps get your words only when you share them, copy them, save a backup or use the menu on selected text
+
+<b>Please save backups</b>
+Android's own backup is switched off for this app, as it can send a copy of your sessions to a server. This means that if you lose your phone or uninstall the app, the only sessions you have left are the ones in a backup file you've saved. The file is locked with a passphrase that you choose. Nobody can open it without the passphrase, and that includes you, so write it down somewhere safe.
+
+<b>Where the questions come from</b>
+The questions and prompts are quoted, with small changes, from "Philosophical Meditation" by The School of Life: https://www.theschooloflife.com/thebookoflife/philosophical-meditation-2/
+
+Thyself isn't made or endorsed by The School of Life.
+
+Thyself is a notebook. It isn't medical care, and it can't replace it. If you're struggling, please talk to someone you trust or to a doctor.
+
+Free software, GPL-3.0-or-later.
+
+Privacy policy: https://github.com/thyselfapp/thyself/blob/main/PRIVACY.md
