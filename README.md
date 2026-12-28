@@ -10,7 +10,7 @@ Private by design: the app has no internet permission, no account, no analytics 
 
 Free and open source. Android first, built with Kotlin Multiplatform.
 
-Version 1.0.0. The signed APK is on [GitHub Releases](https://github.com/thyselfapp/thyself/releases). See [docs/PLAN.md](docs/PLAN.md) for what comes later.
+The first release is 1.0.0. Signed APKs go on [GitHub Releases](https://github.com/thyselfapp/thyself/releases). See [docs/PLAN.md](docs/PLAN.md) for what comes later.
 
 ## Building
 
